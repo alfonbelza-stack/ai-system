@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "api/rpc.js": { "maxDuration": 300, "memory": 1024 }
+  },
+  "rewrites": [
+    { "source": "/approve", "destination": "/approve.html" }
+  ]
+}
