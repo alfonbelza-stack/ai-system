@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>אישור משתמש</title>
+<script src="/gas-shim.js"></script>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --line:#e2e4e8; --text:#1d2330; --muted:#7a8294; --ok:#1f9d55; --bad:#d9534f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171c; --card:#1f242c; --line:#2b313b; --text:#e8ebf0; --muted:#8c95a6; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--text); display:flex; justify-content:center; padding:20px; }
+  .card { width:100%; max-width:460px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px; display:flex; flex-direction:column; gap:10px; }
+  h2 { margin:0 0 6px; }
+  label { font-size:13px; margin-top:6px; }
+  label small { color:var(--muted); }
+  input { padding:11px; border-radius:12px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; width:100%; }
+  input[readonly] { opacity:.7; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; }
+  button { margin-top:14px; padding:13px; border:0; border-radius:12px; background:#2f6fed; color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  #msg { min-height:22px; font-size:14px; text-align:center; }
+  #msg.ok { color:var(--ok); } #msg.bad, .bad { color:var(--bad); }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>➕ הוספת משתמש לרשימה</h2>
+  <div id="bad" style="display:none" class="bad">הקישור לא תקף או שפג תוקפו (7 ימים). בקש מהמשתמש לשלוח בקשה חדשה.</div>
+  <div id="load" style="color:var(--muted)">טוען...</div>
+  <form id="f" style="display:none;flex-direction:column;gap:6px">
+    <label>מייל המשתמש</label>
+    <input id="email" readonly dir="ltr">
+    <label>שם משתמש <small>(אופציונלי)</small></label>
+    <input id="name" maxlength="30" dir="auto">
+    <label>מייל לקבלת תמונות <small>(ריק = מייל הכניסה)</small></label>
+    <input id="dest" type="text" inputmode="email" dir="ltr" placeholder="other@example.com">
+    <div class="grid">
+      <div><label>הודעות ליום</label><input id="dm" type="number" min="0"></div>
+      <div><label>הודעות לשבוע</label><input id="wm" type="number" min="0"></div>
+      <div><label>תמונות ליום</label><input id="di" type="number" min="0"></div>
+      <div><label>תמונות לשבוע</label><input id="wi" type="number" min="0"></div>
+      <div><label>תמונות שמורות</label><input id="si" type="number" min="0"></div>
+      <div><label>קבצים שמורים</label><input id="sf" type="number" min="0"></div>
+    </div>
+    <button id="go" type="submit">אשר והוסף</button>
+    <div id="msg"></div>
+  </form>
+</div>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var K = new URLSearchParams(location.search).get('k') || '';
+  google.script.run
+    .withSuccessHandler(function (r) {
+      $('load').style.display = 'none';
+      if (!r || !r.email) { $('bad').style.display = 'block'; return; }
+      $('email').value = r.email;
+      $('dm').value = r.defs.dm; $('wm').value = r.defs.wm; $('di').value = r.defs.di; $('wi').value = r.defs.wi;
+      $('si').value = r.defSi; $('sf').value = r.defSf;
+      $('f').style.display = 'flex';
+    })
+    .withFailureHandler(function () { $('load').style.display = 'none'; $('bad').style.display = 'block'; })
+    .apiApproveInfo(K);
+
+  $('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    $('go').disabled = true; $('msg').className = ''; $('msg').textContent = 'שומר...';
+    google.script.run
+      .withSuccessHandler(function () { $('msg').className = 'ok'; $('msg').textContent = 'נשמר. המשתמש נוסף וקיבל מייל אישור.'; })
+      .withFailureHandler(function (err) { $('go').disabled = false; $('msg').className = 'bad'; $('msg').textContent = String((err && err.message) || err).replace(/^Error:\s*/, ''); })
+      .apiApprove(K, { name: $('name').value, dest: $('dest').value.trim(), dm: $('dm').value, wm: $('wm').value, di: $('di').value, wi: $('wi').value, si: $('si').value, sf: $('sf').value });
+  });
+</script>
+</body>
+</html>
