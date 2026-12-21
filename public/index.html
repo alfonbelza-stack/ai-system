@@ -1,0 +1,3211 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<base target="_top">
+<script src="/gas-shim.js"></script>
+<style>
+  :root { --bg:#f4f5f7; --ai:#fff; --me:#d9ecff; --line:#e2e4e8; --text:#1d2330; --muted:#7a8294;
+          --ok:#1f9d55; --warn:#d98200; --bad:#d9534f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171c; --ai:#1f242c; --me:#1d3a57; --line:#2b313b; --text:#e8ebf0; --muted:#8c95a6; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: system-ui, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); }
+  button { padding: 10px 18px; border: 0; border-radius: 12px; background: #2f6fed; color: #fff; font: inherit; cursor: pointer; }
+  button:disabled, textarea:disabled { opacity: .5; cursor: default; }
+  button.sec { background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+  input { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--ai); color: var(--text); font: inherit; }
+  a { color: #2f6fed; cursor: pointer; font-size: 14px; text-align: center; }
+
+  /* ---------- כניסה ---------- */
+  #splash { height: 100%; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+  #auth { height: 100%; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .card { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 14px; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .hint { font-size: 13px; color: var(--muted); text-align: center; line-height: 1.5; }
+  #aerr { min-height: 20px; color: var(--bad); font-size: 14px; text-align: center; }
+  #aerr.ok { color: var(--ok); }
+
+  /* ---------- אפליקציה ---------- */
+  #app { display: none; height: 100%; }
+  #side { width: 270px; flex-shrink: 0; background: var(--ai); border-inline-end: 1px solid var(--line);
+          display: flex; flex-direction: column; }
+  #side .top { padding: 10px; }
+  #side .top button { width: 100%; }
+  #list { flex: 1; overflow-y: auto; padding: 0 8px; }
+  .item { display: flex; align-items: center; gap: 4px; padding: 9px 10px; border-radius: 10px; cursor: pointer; font-size: 14px; }
+  .item:hover, .item.on { background: var(--bg); }
+  .item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item button { background: none; color: var(--muted); padding: 2px 6px; font-size: 13px; border-radius: 8px; }
+  .item button:hover { background: var(--line); }
+  .none { color: var(--muted); font-size: 13px; padding: 10px; }
+  .mebox { padding: 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted);
+           display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .mebox span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; text-align: right; }
+  .mebox button { padding: 6px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+  #scrim { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 15; }
+  #main { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+  #menu { display: none; padding: 4px 12px; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+
+  header { padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--ai);
+           display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  header b { font-size: 16px; }
+  #bar { display: flex; gap: 8px 14px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
+  .grp { display: flex; gap: 6px; align-items: center; }
+  .chip { padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .chip.warn { border-color: var(--warn); color: var(--warn); }
+  .chip.full { border-color: var(--bad); color: var(--bad); font-weight: 600; }
+  .chip.own { border-color: var(--ok); color: var(--ok); }
+  .state { padding: 2px 10px; border-radius: 10px; font-weight: 600; color: #fff; background: var(--ok); }
+  .state.bad { background: var(--bad); } .state.warn { background: var(--warn); }
+  #banner { padding: 10px 16px; background: #fdecea; color: #9b2c27; border-bottom: 1px solid #f3c1bd; font-size: 14px; }
+  #banner.google { background: #fff4e0; color: #8a5300; border-color: #f0d49a; }
+
+  #msgs { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .empty { margin: auto; color: var(--muted); }
+  .row { display: flex; flex-direction: column; max-width: 85%; }
+  .row.ai { align-self: flex-start; align-items: flex-start; }   /* AI מימין */
+  .row.me { align-self: flex-end;   align-items: flex-end; }     /* בקשות משמאל */
+  .label { font-size: 12px; color: var(--muted); margin: 0 6px 3px; }
+  .bubble { padding: 10px 14px; border-radius: 16px; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+            border: 1px solid var(--line); }
+  .ai .bubble { background: var(--ai); border-top-right-radius: 4px; }
+  .me .bubble { background: var(--me); border-top-left-radius: 4px; }
+  .bubble img { display: block; max-width: 100%; border-radius: 10px; margin-top: 8px; }
+  .bubble img.thumb { display: inline-block; width: 72px; height: 72px; object-fit: cover; margin: 8px 4px 0 0; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .note.bad { color: var(--bad); }
+  .note a { margin-inline-start: 6px; }
+  .fchip { display: inline-block; font-size: 12px; padding: 2px 8px; margin: 6px 4px 0 0; border-radius: 10px;
+           background: var(--bg); border: 1px solid var(--line); }
+  .err .bubble { border-color: var(--bad); color: var(--bad); }
+  .dots span { display: inline-block; width: 7px; height: 7px; margin: 0 2px; border-radius: 50%;
+               background: var(--muted); animation: b 1s infinite; }
+  .dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes b { 0%,60%,100% { transform: translateY(0); opacity:.4 } 30% { transform: translateY(-5px); opacity:1 } }
+  .stage { margin-inline-start: 8px; font-size: 13px; color: var(--muted); }
+
+  .imgph { width: 260px; max-width: 100%; aspect-ratio: 1; margin-top: 8px; border-radius: 10px;
+           background: var(--line); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: .35 } 50% { opacity: .9 } }
+  .genbox { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 14px; }
+  .spin { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: #2f6fed; border-radius: 50%;
+          animation: sp .8s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+
+  #attbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px; }
+  #attbar:not(:empty) { padding-top: 8px; }
+  .att { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 8px; border-radius: 10px;
+         background: var(--ai); border: 1px solid var(--line); }
+  .att img { width: 26px; height: 26px; object-fit: cover; border-radius: 6px; }
+  .att button { background: none; color: var(--muted); padding: 0 4px; }
+  #attmsg { font-size: 12px; color: var(--warn); padding: 0 12px; min-height: 0; }
+
+  form#f { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); background: var(--ai); align-items: stretch; }
+  textarea {
+    flex: 1;
+    resize: vertical;
+    min-height: 42px;
+    max-height: 50vh;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+  }
+
+  #f.expanded textarea {
+    height: 35vh !important;
+    max-height: 50vh;
+  }
+
+  #expandInput {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--line);
+    padding: 0 11px;
+    font-size: 18px;
+  }
+  form#f button { padding: 0 18px; }
+  #attach { background: var(--bg); color: var(--text); border: 1px solid var(--line); font-size: 18px; padding: 0 12px; }
+
+  #modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 30; align-items: center; justify-content: center; padding: 16px; }
+  #modal.open { display: flex; }
+  .mcard { background: var(--ai); border-radius: 16px; padding: 18px; width: 100%; max-width: 440px; max-height: 92vh; overflow-y: auto;
+           display: flex; flex-direction: column; gap: 8px; }
+  .mcard label { font-size: 13px; margin-top: 6px; }
+  .mcard label small { color: var(--muted); }
+  .mcard input { direction: ltr; }
+  .mrow { display: flex; gap: 8px; }
+  .mrow input { flex: 1; min-width: 0; }
+  #m-msg { min-height: 20px; font-size: 13px; color: var(--ok); }
+  #m-msg.bad { color: var(--bad); }
+
+  details { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  summary { cursor: pointer; font-weight: 600; }
+  .how { font-size: 13px; line-height: 1.7; margin: 8px 0; padding-inline-start: 20px; }
+  .how a { font-size: 13px; }
+
+  /* חלון עריכת תמונה צף */
+  #editModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(0,0,0,.55);
+    align-items: flex-start;
+    justify-content: center;
+    padding: 55px 16px 16px;
+  }
+
+  #editModal.open {
+    display: flex;
+  }
+
+  .edit-card {
+    width: 100%;
+    max-width: 520px;
+    background: var(--ai);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 12px 45px rgba(0,0,0,.25);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  #edit-request {
+    width: 100%;
+    min-height: 110px;
+    max-height: 40vh;
+    resize: vertical;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+  }
+
+  .edit-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-start;
+  }
+
+  .image-wrap {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+  }
+
+  .image-wrap > img {
+    display: block;
+    max-width: 100%;
+    border-radius: 10px;
+  }
+
+  .image-actions {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: flex;
+    gap: 6px;
+    z-index: 2;
+  }
+
+  .image-actions button {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(20, 24, 32, .82);
+    color: white;
+    border: 1px solid rgba(255,255,255,.35);
+    font-size: 17px;
+    line-height: 1;
+  }
+
+  .image-actions button:hover {
+    background: #2f6fed;
+  }
+
+  .sugg { position: fixed; z-index: 60; background: var(--ai); border: 1px solid var(--line); border-radius: 10px; max-height: 220px; overflow-y: auto; direction: ltr; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+  .sugg[hidden] { display: none; }
+  .sugg div { padding: 9px 12px; cursor: pointer; font-size: 14px; }
+  .sugg div:hover { background: var(--bg); }
+
+  @media (max-width: 800px) {
+    #side { position: fixed; top: 0; bottom: 0; right: 0; z-index: 20; width: 290px; transform: translateX(100%); transition: transform .2s; }
+    #side.open { transform: none; }
+    #scrim.open { display: block; }
+    #menu { display: inline-block; }
+  }
+
+  /* ===== עיצוב משודרג ===== */
+  :root { --brand:#2f6fed; --brand2:#7c4dff; --shadow:0 4px 18px rgba(30,40,80,.10); }
+  body {
+    background:
+      radial-gradient(1100px 560px at 100% -10%, rgba(124,77,255,.10), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(47,111,237,.10), transparent 60%),
+      var(--bg);
+  }
+  header { background: linear-gradient(135deg,#2f6fed,#7c4dff); color:#fff; border-bottom:0; box-shadow:0 4px 22px rgba(47,111,237,.35); }
+  header b { font-size:18px; letter-spacing:.3px; }
+  #bar { color: rgba(255,255,255,.92); }
+  header .chip { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.35); color:#fff; }
+  header .chip.warn { background:#d98200; border-color:#fff; color:#fff; }
+  header .chip.full { background:#d9534f; border-color:#fff; color:#fff; }
+  header .chip.own { background:#1f9d55; border-color:#fff; color:#fff; }
+  header .state { background: rgba(255,255,255,.25); }
+  header .state.bad { background:#d9534f; } header .state.warn { background:#d98200; }
+  #menu { background: rgba(255,255,255,.2); color:#fff; border-color: rgba(255,255,255,.4); }
+
+  #b, #newchat, #m-save, #m-prof, #edit-submit {
+    background: linear-gradient(135deg,var(--brand),var(--brand2));
+    box-shadow: 0 4px 14px rgba(47,111,237,.35); font-weight:600; transition: transform .12s, filter .12s;
+  }
+  #b:hover:not(:disabled), #newchat:hover, #m-save:hover, #m-prof:hover, #edit-submit:hover { transform: translateY(-1px); filter: brightness(1.08); }
+
+  #side { background: linear-gradient(180deg,var(--ai),var(--bg)); box-shadow: 2px 0 20px rgba(30,40,80,.06); }
+  .item { transition: background .15s; }
+  .item.on { background: linear-gradient(135deg, rgba(47,111,237,.16), rgba(124,77,255,.16)); font-weight:600; }
+
+  .row { animation: rise .25s ease; }
+  @keyframes rise { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform:none; } }
+  .ai .bubble { box-shadow: var(--shadow); }
+  .me .bubble { background: linear-gradient(135deg,#2f6fed,#5b8cff); color:#fff; border:0; box-shadow: 0 4px 14px rgba(47,111,237,.30); }
+  .me .bubble .note { color: rgba(255,255,255,.85); }
+  .me .bubble .fchip { background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.35); color:#fff; }
+  .empty { font-size:17px; text-align:center; padding:30px; }
+  .empty::before { content:'✨'; display:block; font-size:44px; margin-bottom:10px; }
+
+  form#f { box-shadow: 0 -6px 22px rgba(30,40,80,.07); }
+  textarea:focus, input:focus, select:focus { outline:none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(47,111,237,.18); }
+  #msgs::-webkit-scrollbar { width:8px; } #msgs::-webkit-scrollbar-thumb { background: var(--line); border-radius:8px; }
+
+  /* ===== אפשרויות יצירת תמונה ===== */
+  #imgopts { display:none; flex-wrap:wrap; gap:8px 12px; padding:10px 14px; align-items:flex-end;
+    background: linear-gradient(135deg, rgba(47,111,237,.09), rgba(124,77,255,.09)); border-top:1px solid var(--line); }
+  .opt { display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--muted); }
+  .opt select, .opt input { padding:7px 9px; border-radius:10px; border:1px solid var(--line); background:var(--ai); color:var(--text); font:inherit; font-size:13px; }
+  .opt input[type=number] { width:80px; }
+
+  /* קבצים מצורפים בולטים */
+  #attbar { display:block; padding:10px 14px 4px; background: linear-gradient(135deg, rgba(47,111,237,.10), rgba(124,77,255,.10)); border-top:1px solid var(--line); }
+  #attbar:empty { display:none; padding:0; }
+  .attHead { font-size:13px; font-weight:600; margin-bottom:8px; color:var(--text); }
+  .attGrid { display:flex; flex-wrap:wrap; gap:10px; margin-top:6px; }
+  .attCard { position:relative; width:112px; padding:6px; border:2px solid var(--brand); border-radius:14px; background:var(--ai); box-shadow:0 4px 14px rgba(47,111,237,.25); }
+  .attCard img { display:block; width:100%; height:96px; object-fit:cover; border-radius:9px; }
+  .attIcon { height:96px; display:flex; align-items:center; justify-content:center; font-size:44px; background:var(--bg); border-radius:9px; }
+  .attName { font-size:11px; margin-top:5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center; }
+  .attX { position:absolute; top:-9px; left:-9px; width:24px; height:24px; padding:0; border-radius:50%; background:#d9534f; color:#fff; font-size:12px; line-height:1; box-shadow:0 2px 8px rgba(0,0,0,.3); }
+  #edit-atts { margin:0; }
+
+  /* חיפוש בשיחות */
+  .srch { padding:0 10px 8px; }
+  .srch input { width:100%; padding:9px 12px; font-size:14px; }
+  .hit { display:flex; flex-direction:column; gap:2px; padding:9px 10px; border-radius:10px; cursor:pointer; font-size:14px; }
+  .hit:hover { background:var(--bg); }
+  .hit small { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hit mark { background:#ffe58a; color:#000; border-radius:3px; }
+
+  /* ===== בלוקי קוד ===== */
+  .codebox { margin: 8px 0; border: 1px solid #c9cdd4; border-radius: 12px; overflow: hidden;
+    background: #eceef2; direction: ltr; text-align: left; white-space: normal;
+    width: min(520px, 72vw); max-width: 100%; }
+  .codehead { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 4px 8px 4px 12px; background: #dde0e6; color: #4a5568; font-size: 12px; }
+  .codebox pre { margin: 0; padding: 10px 12px; color: #1d2330; background: transparent;
+    max-height: 520px; overflow: auto; min-width: 0;
+    font: 12.5px/1.5 Consolas, Menlo, "Courier New", monospace; white-space: pre; tab-size: 2; }
+  code.ic { background: rgba(124,77,255,.12); border: 1px solid rgba(124,77,255,.28); color: inherit;
+    padding: 1px 6px; border-radius: 6px; font: 13px Consolas, Menlo, monospace; direction: ltr; unicode-bidi: embed; }
+  .me .bubble code.ic { background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.35); }
+
+  @media (prefers-color-scheme: dark) {
+    .codebox { background: #3a404b; border-color: #4b5361; }
+    .codehead { background: #2f353f; color: #b7c0cf; }
+    .codebox pre { color: #eef1f6; }
+  }
+
+  /* ===== חלון הגדרות מסודר ===== */
+  .mcard { max-width:480px; gap:12px; padding:20px; }
+  .mhead { display:flex; align-items:center; justify-content:space-between; }
+  details.sec { padding:0; overflow:hidden; border-radius:14px; background:var(--bg); }
+  details.sec > summary { padding:13px 15px; display:flex; align-items:center; gap:8px; list-style:none; }
+  details.sec > summary::-webkit-details-marker { display:none; }
+  details.sec > summary::after { content:'▾'; margin-inline-start:auto; color:var(--muted); }
+  details.sec[open] > summary::after { content:'▴'; }
+  .stat { font-size:12px; font-weight:400; color:var(--muted); }
+  .sbody { padding:12px 15px 15px; display:flex; flex-direction:column; gap:12px; border-top:1px solid var(--line); background:var(--ai); }
+  .frow { display:grid; grid-template-columns:125px 1fr; gap:6px 12px; align-items:center; }
+  .frow > label { margin:0; font-size:13px; font-weight:600; }
+  .frow > label small { display:block; font-weight:400; color:var(--muted); font-size:11px; margin-top:2px; }
+  .frow .ctl { display:flex; gap:8px; min-width:0; }
+  .frow .ctl input { flex:1; min-width:0; }
+  .frow.full { grid-template-columns:1fr; }
+  .howto { border:1px dashed var(--line); border-radius:10px; padding:7px 11px; font-size:13px; }
+  .howto summary { font-weight:500; color:var(--muted); }
+  .sfoot { display:flex; gap:8px; } .sfoot button { flex:1; }
+  @media (max-width:520px) { .frow { grid-template-columns:1fr; } }
+  #imgopts { display: none; flex-wrap: wrap; gap: 8px; padding: 10px 12px; align-items: center;
+  background: var(--ai); border-top: 1px solid var(--line); }
+  #imgopts #optChips { display: flex; flex-wrap: wrap; gap: 8px; }
+  #imgopts .ochip { background: linear-gradient(135deg,#2f6fed,#5b8cff); color: #fff; border: 2px solid transparent;
+    padding: 8px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+  #imgopts .ochip.on { background: linear-gradient(135deg,#7c4dff,#b14dff); border-color: #fff;
+    box-shadow: 0 0 0 2px #7c4dff, 0 4px 14px rgba(124,77,255,.45); }
+  #imgopts .ochip.on::before { content: '✓ '; }
+  .omenu { position: fixed; z-index: 80; background: var(--ai); color: var(--text); border: 1px solid var(--line);
+    border-radius: 12px; box-shadow: 0 10px 34px rgba(0,0,0,.3); min-width: 200px; max-width: 92vw;
+    max-height: 50vh; overflow-y: auto; padding: 4px; }
+  .omenu[hidden] { display: none; }
+  .omenu div { padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; display: flex; align-items: center; }
+  .omenu div:hover { background: var(--bg); }
+  .omenu div.sel { background: rgba(124,77,255,.18); font-weight: 600; }
+  .omenu div.sel::after { content: '✓'; margin-inline-start: auto; color: #7c4dff; }
+
+  .mcard { max-height: calc(100dvh - 24px); overflow-y: auto; }
+  .mcard > * { flex-shrink: 0; }
+  .edit-card { max-height: calc(100dvh - 70px); overflow-y: auto; }
+  .edit-card > *, .dev-card > * { flex-shrink: 0; }
+  @media (max-height: 700px) {
+    .mcard { padding: 14px; gap: 8px; }
+    .sbody { padding: 10px; gap: 8px; }
+  }
+
+  /* ===== רוחב מקסימלי 520 לכל השיחה ===== */
+  .row { max-width: min(600px, 90%); }
+  .bubble { max-width: 100%; }
+  .bubble img:not(.thumb) { max-width: min(600px, 100%); height: auto; }
+  .image-wrap { max-width: 100%; }
+  .codebox { width: min(600px, 100%); }
+
+  #asbar { padding: 8px 16px; background: #e8f0ff; color: #1d3a8a; font-size: 14px; border-bottom: 1px solid var(--line); }
+  .me .bubble a { color: #fff; text-decoration: underline; }
+
+  /* ===== קוביות קבצים מצורפים בהודעה ===== */
+  .bubble.hastiles { display: flow-root; }
+  .tiles { float: left; display: flex; flex-wrap: wrap; gap: 6px; max-width: 150px; margin: 2px 12px 6px 0; }
+  .ftile { width: 68px; text-align: center; font-size: 10px; line-height: 1.3; }
+  .ftile .tbox { width: 68px; height: 68px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 28px; background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.45); overflow: hidden; }
+  .ftile .tbox.empty { background: rgba(255,255,255,.12); border-style: dashed; opacity: .85; }
+  .ftile img { width: 68px; height: 68px; object-fit: cover; display: block; margin: 0 !important; border-radius: 0; }
+  .ftile .tname { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+</style>
+</head>
+<body>
+
+<div id="splash">טוען...</div>
+
+<div id="auth">
+  <div class="card">
+    <b style="font-size:20px;text-align:center">צ׳אט AI</b>
+
+    <form id="fl" class="col">
+      <input id="l-email" type="text" inputmode="email" autocomplete="username" placeholder="מייל" dir="ltr" required>
+      <input id="l-pass" type="password" autocomplete="current-password" placeholder="סיסמה" dir="ltr" required>
+      <button type="submit">כניסה</button>
+      <a id="to-setup">כניסה ראשונה / שכחתי סיסמה</a>
+      <a id="to-req">אין לי גישה? בקש גישה</a>
+    </form>
+
+    <div id="fsetup" class="col" style="display:none">
+      <div class="hint">זמין רק למי שהגישה שלו אושרה.</div>
+      <form id="fs1" class="col">
+        <input id="s-email" type="text" inputmode="email" autocomplete="username" placeholder="המייל שלך" dir="ltr" required>
+        <button type="submit">שלח לי קוד למייל</button>
+      </form>
+      <form id="fs2" class="col" style="display:none">
+        <input id="s-code" inputmode="numeric" maxlength="6" placeholder="קוד בן 6 ספרות מהמייל" dir="ltr" required>
+        <input id="s-pass" type="password" autocomplete="new-password" placeholder="בחר סיסמה (8 תווים לפחות)" dir="ltr" required>
+        <input id="s-pass2" type="password" autocomplete="new-password" placeholder="הקלד שוב את הסיסמה" dir="ltr" required>
+        <button type="submit">שמור סיסמה וכנס</button>
+      </form>
+      <a id="to-login">חזרה לכניסה</a>
+    </div>
+
+    <form id="freq" class="col" style="display:none">
+      <div class="hint">הכניסה למערכת מאושרת ידנית. אחרי שתשלח בקשה, תקבל גישה לאחר אישור.</div>
+      <input id="r-email" type="text" inputmode="email" placeholder="המייל שלך" dir="ltr" required>
+      <button type="submit">שלח בקשת גישה</button>
+      <a id="to-login2">חזרה לכניסה</a>
+    </form>
+
+    <div id="aerr"></div>
+  </div>
+</div>
+
+<div id="app">
+  <aside id="side">
+    <div class="srch"><input id="chatSearch" placeholder="🔍 חיפוש בשיחות..." autocomplete="off"></div>
+    <div class="top"><button id="newchat">+ שיחה חדשה</button></div>
+    <div id="list"></div>
+    <div class="mebox"><span id="who"></span><button id="gear" title="הגדרות">⚙️</button><button id="logout" title="התנתק" aria-label="התנתק" style="display:flex;align-items:center;padding:6px 9px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button></div>
+  </aside>
+  <div id="scrim"></div>
+  <div id="main">
+    <header>
+      <div style="display:flex;align-items:center;gap:10px"><button id="menu">☰</button><b>צ׳אט AI</b></div>
+      <div id="bar">
+        <span class="chip warn" id="savewarn" hidden>⚠️ השיחה לא נשמרה</span>
+        <div class="grp">היום: <span class="chip" id="c-dm"></span><span class="chip" id="c-di"></span></div>
+        <div class="grp">השבוע: <span class="chip" id="c-wm"></span><span class="chip" id="c-wi"></span></div>
+        <div class="grp">שמורות בהיסטוריה: <span class="chip" id="c-si"></span><span class="chip" id="c-sf"></span></div>
+        <span class="state" id="state">...</span>
+      </div>
+    </header>
+    <div id="banner" hidden></div>
+    <div id="asbar" hidden>👁️ צופה כ־<b id="asname"></b> (קריאה בלבד). התנתקות תחזיר אותך לחשבון המנהל.</div>
+    <div id="msgs"></div>
+    <div id="attbar"></div>
+    <div id="attmsg"></div>
+
+  <div id="imgopts">
+    <div id="optChips"></div>
+    <div class="opt" id="o-custom" style="display:none"><span>רוחב × גובה (עד 1920)</span>
+      <span style="display:flex;gap:4px;align-items:center">
+        <input id="o-w" type="number" min="256" max="1920" value="1024"><b>×</b><input id="o-h" type="number" min="256" max="1920" value="1024">
+      </span>
+    </div>
+  </div>
+
+  <div id="ttsopts" style="display:none;flex-wrap:wrap;gap:8px 14px;padding:10px 14px;align-items:flex-end;background:var(--ai);border-top:1px solid var(--line)">
+    <div class="opt"><span>קול</span>
+      <select id="tts-voice">
+        <optgroup label="👨 קולות גבריים">
+          <option value="Charon" selected>Charon · ענייני ובוגר</option>
+          <option value="Puck">Puck · עליז וצעיר</option>
+          <option value="Orus">Orus · סמכותי ועמוק</option>
+          <option value="Fenrir">Fenrir · נמרץ ונלהב</option>
+          <option value="Algieba">Algieba · חלק ומאופק</option>
+          <option value="Achird">Achird · ידידותי ונעים</option>
+          <option value="Alrakis">Alrakis · שקט ויציב</option>
+          <option value="Enif">Enif · חם ומספר סיפורים</option>
+          <option value="Schedar">Schedar · דינמי ובטוח</option>
+          <option value="Imai">Imai · קליל ומודרני</option>
+          <option value="Grumium">Grumium · בס עמוק ורגוע</option>
+          <option value="Zuben">Zuben · צלול וענייני</option>
+          <option value="Rana">Rana · רך ומאופק</option>
+          <option value="Sadachbia">Sadachbia · יציב ומדויק</option>
+        </optgroup>
+        <optgroup label="👩 קולות נשיים">
+          <option value="Kore">Kore · תקיפה ובוגרת</option>
+          <option value="Zephyr">Zephyr · בהירה ומזמינה</option>
+          <option value="Aoede">Aoede · קלילה ונעימה</option>
+          <option value="Leda">Leda · צעירה ורעננה</option>
+          <option value="Callirrhoe">Callirrhoe · נינוחה ורגועה</option>
+          <option value="Sulafat">Sulafat · חמה ועוטפת</option>
+          <option value="Despina">Despina · רשמית ורהוטה</option>
+          <option value="Galatea">Galatea · מלודית וצלולה</option>
+          <option value="Larissa">Larissa · בוטחת ואנרגטית</option>
+          <option value="Thalassa">Thalassa · עדינה ומאופקת</option>
+          <option value="Vindemiatrix">Vindemiatrix · עמוקה ובוגרת</option>
+          <option value="Ain">Ain · בהירה ומדויקת</option>
+          <option value="Capella">Capella · מונפשת ומביעה</option>
+          <option value="Sirius">Sirius · סמכותית וחדה</option>
+          <option value="Vega">Vega · נקייה ורדיופונית</option>
+          <option value="Castor">Castor · רגועה וקלאסית</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="opt"><span>מהירות</span>
+      <select id="tts-speed">
+        <option value="slow2">איטי מאוד</option>
+        <option value="slow">איטי</option>
+        <option value="normal" selected>רגיל</option>
+        <option value="fast">מהיר</option>
+        <option value="fast2">מהיר מאוד</option>
+      </select>
+    </div>
+    <div class="hint">עד 2,500 תווים. אפשר לצרף גם קובץ טקסט.</div>
+  </div>
+
+    <form id="f">
+      <button type="button" id="attach" title="צרף תמונה או קובץ">📎</button>
+      <select id="chatMode"
+        title="בחר סוג שיחה"
+        style="
+          max-width:145px;
+          min-width:105px;
+          padding:8px 5px;
+          border-radius:10px;
+          border:1px solid var(--line);
+          background:var(--ai);
+          color:var(--text);
+          font-size:13px;
+        ">
+        <option value="general">💬 שיחה כללית</option>
+        <option value="image">🎨 יצירת תמונה</option>
+        <option value="tts">🔊 הקראת טקסט</option>
+      </select>
+      <button type="button" id="expandInput" title="הרחב את תיבת הכתיבה">⤢</button>
+      <textarea id="t" rows="1" placeholder="כתוב בקשה... (Enter לשליחה, Shift+Enter לשורה חדשה)"></textarea>
+      <button id="b" type="submit">שלח</button>
+    </form>
+  </div>
+</div>
+
+<input type="file" id="fi" multiple hidden accept="image/*,.txt,.md,.js,.gs,.ts,.jsx,.tsx,.py,.html,.htm,.css,.json,.csv,.xml,.yml,.yaml,.java,.c,.h,.cpp,.cs,.php,.sql,.sh,.bat,.log,.ini,.rb,.go,.rs,.kt,.swift,.vue">
+
+<div id="modal">
+  <div class="mcard">
+    <div class="mhead">
+      <b style="font-size:18px">⚙️ הגדרות</b>
+      <button class="sec" id="m-close" style="padding:6px 12px">✕</button>
+    </div>
+    <div id="m-req" class="hint" style="color:var(--warn)" hidden>במערכת זו חובה להגדיר מפתחות אישיים.</div>
+
+    <details class="sec" open>
+      <summary>👤 פרופיל</summary>
+      <div class="sbody">
+        <div class="frow">
+          <label>שם משתמש<small>יוצג מעל ההודעות שלך</small></label>
+          <input id="m-name" maxlength="30" dir="auto" placeholder="למשל: דני">
+        </div>
+        <div class="frow">
+          <label>מייל לתמונות<small>ריק = מייל הכניסה</small></label>
+          <input id="m-dest" type="text" inputmode="email" placeholder="other@example.com">
+        </div>
+        <div class="frow">
+          <label>קוד אימות<small>נדרש בשינוי מייל</small></label>
+          <div class="ctl">
+            <input id="m-dcode" inputmode="numeric" maxlength="6" placeholder="6 ספרות">
+            <button type="button" class="sec" id="m-dsend">שלח קוד</button>
+          </div>
+        </div>
+        <button id="m-prof">שמור פרופיל</button>
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>🔑 מפתח שיחה (Gemini) <span class="stat" id="m-gem-st"></span></summary>
+      <div class="sbody">
+        <details class="howto">
+          <summary>איך משיגים מפתח?</summary>
+          <ol class="how">
+            <li>היכנס ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון גוגל.</li>
+            <li>לחץ <b>Create API key</b> ובחר פרויקט (או צור חדש).</li>
+            <li>העתק את המפתח (מתחיל ב-AIza) והדבק למטה.</li>
+          </ol>
+        </details>
+        <div class="frow">
+          <label>מפתח API</label>
+          <div class="ctl">
+            <input id="m-gem" type="password" autocomplete="off" placeholder="הדבק מפתח">
+            <button class="sec" id="m-gem-clr">הסר</button>
+          </div>
+        </div>
+        <div class="frow full">
+          <label style="display:flex;align-items:center;gap:9px;font-weight:500">
+            <input id="m-pro" type="checkbox" style="width:18px;height:18px;padding:0">
+            <span>השתמש במפתח Gemini האישי גם ליצירה ולעריכת תמונות</span>
+          </label>
+          <div class="hint" style="text-align:start">ללא סימון: תמונות במסלול Cloudflare. עם סימון: יצירה ועריכה ב-Gemini האישי שלך.</div>
+        </div>
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>🎨 מפתח תמונות (Cloudflare) <span class="stat" id="m-cf-st"></span></summary>
+      <div class="sbody">
+        <details class="howto">
+          <summary>איך משיגים פרטים?</summary>
+          <ol class="how">
+            <li>הירשם או היכנס (חינם) ב-<a href="https://dash.cloudflare.com" target="_blank" rel="noopener">dash.cloudflare.com</a>.</li>
+            <li><b>Account ID</b>: בעמוד הראשי, בתפריט ⋮ ליד שם החשבון, Copy account ID (32 תווים).</li>
+            <li><b>Token</b>: <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">עמוד הטוקנים</a> ← Create Token ← התבנית <b>Workers AI</b> ← Create Token. הטוקן מוצג פעם אחת, העתק מיד.</li>
+            <li>מדריך: <a href="https://developers.cloudflare.com/workers-ai/get-started/rest-api/" target="_blank" rel="noopener">Workers AI REST API</a>.</li>
+          </ol>
+        </details>
+        <div class="frow">
+          <label>Account ID<small id="m-cfid-st"></small></label>
+          <input id="m-cfid" autocomplete="off" placeholder="32 תווים">
+        </div>
+        <div class="frow">
+          <label>API Token</label>
+          <div class="ctl">
+            <input id="m-cf" type="password" autocomplete="off" placeholder="הדבק טוקן">
+            <button class="sec" id="m-cf-clr">הסר</button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details class="sec" id="m-blk-sec" style="display:none">
+      <summary>🚫 נושאים אסורים ביצירת תמונות</summary>
+      <div class="sbody">
+        <div class="hint" style="text-align:start">מילה או ביטוי בכל שורה (או מופרדים בפסיק). בקשת תמונה שמכילה אחד מהם תיחסם והמערכת תענה "אסור לי לייצר תמונה זו".</div>
+        <textarea id="m-blk" rows="6" placeholder="לדוגמה:&#10;כנסייה&#10;צלב"></textarea>
+        <button id="m-blk-save">שמור רשימה</button>
+      </div>
+    </details>
+
+    <details class="sec" id="m-usr-sec" style="display:none">
+      <summary>👥 ניהול משתמשים</summary>
+      <div class="sbody">
+        <div id="u-list"></div>
+        <button type="button" id="u-add">+ משתמש חדש</button>
+        <div id="u-form" class="col" style="display:none">
+          <div class="frow"><label>מייל</label><input id="u-email" dir="ltr"></div>
+          <div class="frow"><label>שם</label><input id="u-name" maxlength="30"></div>
+          <div class="frow"><label>מייל לתמונות</label><input id="u-dest" dir="ltr"></div>
+          <div class="frow"><label>הודעות ליום / לשבוע</label><div class="ctl"><input id="u-dm" type="number" min="0"><input id="u-wm" type="number" min="0"></div></div>
+          <div class="frow"><label>תמונות ליום / לשבוע</label><div class="ctl"><input id="u-di" type="number" min="0"><input id="u-wi" type="number" min="0"></div></div>
+          <div class="frow"><label>שמורות: תמונות / קבצים</label><div class="ctl"><input id="u-si" type="number" min="0"><input id="u-sf" type="number" min="0"></div></div>
+          <label style="display:flex;align-items:center;gap:8px"><input id="u-ok" type="checkbox" style="width:18px;height:18px;padding:0"> פעיל (מאושר)</label>
+          <div class="hint" style="text-align:start">שדה ריק במכסה = ברירת מחדל. משתמש חדש נכנס דרך "כניסה ראשונה" כדי להגדיר סיסמה.</div>
+          <div class="sfoot"><button type="button" id="u-save">שמור משתמש</button><button type="button" class="sec" id="u-cancel">ביטול</button></div>
+        </div>
+      </div>
+    </details>
+
+    <div class="hint" style="text-align:start">מפתח אישי רץ על חשבונך. המכסות נקבעות על ידי המנהל גם איתו. המפתח נשמר בשרת ולא מוצג שוב.</div>
+    <div id="m-msg"></div>
+    <div class="sfoot"><button id="m-save">שמור מפתחות</button></div>
+  </div>
+</div>
+
+<div id="ttsHelp" style="display:none;position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:16px">
+  <div class="edit-card" style="max-width:440px">
+    <b style="font-size:18px">🔊 הקראת טקסט</b>
+    <ol class="how">
+      <li>כתוב או הדבק בתיבה <b>רק את הטקסט שברצונך להקריא</b>, בלי הקדמה או בקשה.</li>
+      <li>כל מה שכתוב בתיבה יוקרא <b>מילה במילה</b>, ולכן אל תכתוב "שלום, תקריא לי".</li>
+      <li>ההקראה <b>בעברית בלבד</b>, עד 2,500 תווים בכל פעם. אפשר גם לצרף קובץ טקסט.</li>
+      <li>בחר מעל התיבה קול (גברי או נשי) ומהירות, ולחץ "שלח".</li>
+      <li>אחרי ההקראה אפשר להאזין, להוריד או לשלוח למייל בלחיצה על הכפתור.</li>
+    </ol>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px">
+      <input id="ttsHelpHide" type="checkbox" style="width:18px;height:18px;padding:0"> אל תציג שוב
+    </label>
+    <button type="button" id="ttsHelpOk">הבנתי</button>
+  </div>
+</div>
+
+<div id="editModal">
+  <div class="edit-card">
+    <b style="font-size:18px">✏️ עריכת תמונה</b>
+    <div class="hint" style="text-align:right">
+      כתוב מה לשנות בתמונה. Enter לשליחה, Shift+Enter לשורה חדשה.
+      אפשר לצרף עד 2 תמונות נוספות כדוגמה (פנים, לוגו, סגנון).
+    </div>
+    <textarea id="edit-request" placeholder="לדוגמה: שנה את צבע הרקע לכחול, השאר את כל שאר הפרטים בדיוק כפי שהם..."></textarea>
+    <div id="edit-atts"></div>
+    <div class="edit-actions">
+      <button type="button" id="edit-submit">שלח לעריכה</button>
+      <button type="button" class="sec" id="edit-attach">📎 צרף תמונה</button>
+      <button type="button" class="sec" id="edit-cancel">ביטול</button>
+    </div>
+    <input type="file" id="edit-fi" accept="image/*" multiple hidden>
+  </div>
+</div>
+
+<script>
+  const $ = function (id) { return document.getElementById(id); };
+  const msgsEl = $('msgs'), t = $('t'), b = $('b'), banner = $('banner');
+  const PASTE_LIMIT = 3000, MAX_ATT = 8;
+  const TEXT_EXT = /\.(txt|md|js|gs|ts|jsx|tsx|py|html?|css|json|csv|xml|ya?ml|java|c|h|cpp|cs|php|sql|sh|bat|log|ini|rb|go|rs|kt|swift|vue)$/i;
+  let token = '', myEmail = '', chats = [], curId = '', msgs = [], busy = false, locked = false, setupEmail = '';
+  let pending = [], pasteN = 0, attTimer = null;
+  let myName = '';
+  let viewAs = '';
+
+  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function errText(e) { return String((e && e.message) || e).replace(/^Error:\s*/, ''); }
+  function randId(prefix, n) {
+    const a = new Uint8Array(n); crypto.getRandomValues(a);
+    return prefix + Array.from(a, function (x) { return (x % 36).toString(36); }).join('');
+  }
+  const newId = function () { return randId('c_', 14); };
+  const newJob = function () { return randId('j_', 14); };
+  const DOMAINS = ['gmail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'walla.co.il', 'icloud.com', 'live.com', 'proton.me', 'netvision.net.il', '012.net.il', 'bezeqint.net'];
+  function attachEmailSuggest(inp) {
+    const box = mk('div', 'sugg'); box.hidden = true; document.body.appendChild(box);
+    function hide() { box.hidden = true; }
+    function show() {
+      const v = inp.value, i = v.indexOf('@');
+      if (i < 0) return hide();
+      const local = v.slice(0, i), part = v.slice(i + 1).toLowerCase();
+      const list = DOMAINS.filter(function (d) { return d.indexOf(part) === 0 && d !== part; });
+      if (!local || !list.length) return hide();
+      box.textContent = '';
+      list.forEach(function (d) {
+        const it = mk('div', '', local + '@' + d);
+        function pick(e) { e.preventDefault(); inp.value = local + '@' + d; hide(); }
+        it.onmousedown = pick; it.ontouchstart = pick;
+        box.appendChild(it);
+      });
+      const r = inp.getBoundingClientRect();
+      box.style.left = r.left + 'px'; box.style.top = (r.bottom + 2) + 'px'; box.style.width = r.width + 'px';
+      box.hidden = false;
+    }
+    inp.addEventListener('input', show);
+    inp.addEventListener('focus', show);
+    inp.addEventListener('blur', function () { setTimeout(hide, 150); });
+  }
+  ['l-email', 's-email', 'r-email', 'm-dest'].forEach(function (id) { attachEmailSuggest($(id)); });
+
+  // ---------- כניסה ----------
+  function say(msg, ok) { const e = $('aerr'); e.textContent = msg || ''; e.className = ok ? 'ok' : ''; }
+  function showAuth(mode, msg) {
+    $('splash').style.display = 'none';
+    $('app').style.display = 'none';
+    $('auth').style.display = 'flex';
+    $('fl').style.display = mode === 'login' ? 'flex' : 'none';
+    $('fsetup').style.display = mode === 'setup' ? 'flex' : 'none';
+    $('freq').style.display = mode === 'request' ? 'flex' : 'none';
+    if (mode === 'setup') { $('fs1').style.display = 'flex'; $('fs2').style.display = 'none'; }
+    say(msg || '');
+  }
+  $('to-setup').onclick = function () { $('s-email').value = $('l-email').value; showAuth('setup'); };
+  $('to-req').onclick = function () { $('r-email').value = $('l-email').value; showAuth('request'); };
+  $('to-login').onclick = function () { showAuth('login'); };
+  $('to-login2').onclick = function () { showAuth('login'); };
+
+  $('fl').addEventListener('submit', function (e) {
+    e.preventDefault(); say('בודק...', true);
+    google.script.run.withSuccessHandler(enter)
+      .withFailureHandler(function (f) { say(errText(f)); })
+      .apiLogin($('l-email').value.trim(), $('l-pass').value);
+  });
+
+  $('freq').addEventListener('submit', function (e) {
+    e.preventDefault(); say('שולח...', true);
+    google.script.run
+      .withSuccessHandler(function () {
+        say('הבקשה נשלחה. אחרי שהגישה תאושר, בחר "כניסה ראשונה" כדי לקבל קוד ולהגדיר סיסמה.', true);
+        $('r-email').value = '';
+      })
+      .withFailureHandler(function (f) { say(errText(f)); })
+      .apiRequestAccess($('r-email').value.trim());
+  });
+
+  $('fs1').addEventListener('submit', function (e) {
+    e.preventDefault(); say('שולח...', true);
+    setupEmail = $('s-email').value.trim();
+    google.script.run
+      .withSuccessHandler(function () {
+        say('אם המייל מאושר, נשלח אליו קוד בן 6 ספרות (בדוק גם בספאם).', true);
+        $('fs1').style.display = 'none'; $('fs2').style.display = 'flex'; $('s-code').focus();
+      })
+      .withFailureHandler(function (f) { say(errText(f)); })
+      .apiRequestCode(setupEmail);
+  });
+
+  $('fs2').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const p = $('s-pass').value;
+    if (p.length < 8) return say('הסיסמה חייבת להכיל לפחות 8 תווים');
+    if (p !== $('s-pass2').value) return say('הסיסמאות לא זהות');
+    say('שומר...', true);
+    google.script.run.withSuccessHandler(enter)
+      .withFailureHandler(function (f) { say(errText(f)); })
+      .apiSetPassword(setupEmail, $('s-code').value.trim(), p);
+  });
+
+  function enter(r) {
+    viewAs = r.by ? r.email : '';
+    $('asbar').hidden = !r.by;
+    $('asname').textContent = r.email;
+    $('gear').style.display = r.by ? 'none' : '';
+    if (r.token) { token = r.token; lsSet('tk', token); }
+    myEmail = r.email; chats = r.chats || [];
+    $('splash').style.display = 'none'; $('auth').style.display = 'none'; $('app').style.display = 'flex';
+    $('who').textContent = myEmail;
+    renderStatus(r.status);
+    newChat(true);
+  }
+
+  function logout(msg) {
+    lsDel('tk'); token = ''; chats = []; msgs = []; curId = ''; busy = false; pending = [];
+    lsDel('tk_admin'); viewAs = '';
+    $('l-pass').value = ''; $('s-pass').value = ''; $('s-pass2').value = '';
+    showAuth('login', msg || '');
+  }
+  $('logout').onclick = function () {
+    const adm = lsGet('tk_admin');
+    if (!adm) return logout('');
+    lsDel('tk_admin');
+    google.script.run
+      .withSuccessHandler(function (r) { r.token = adm; enter(r); })
+      .withFailureHandler(function () { logout(''); })
+      .apiInit(adm);
+  };
+
+  function isSession(err) { return /SESSION/.test(String((err && err.message) || err)); }
+  function handleErr(err) {
+    if (isSession(err)) return logout('פג תוקף ההתחברות או שהגישה בוטלה. התחבר שוב.');
+    add('ai', 'שגיאה: ' + errText(err), { error: true });
+  }
+
+  // ---------- רשימת שיחות (שינוי שם ומחיקה) ----------
+  function mk(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; }
+
+  function renderList() {
+    if (searchQ) return renderSearchList();
+    const box = $('list'); box.textContent = '';
+    if (!chats.length) { box.appendChild(mk('div', 'none', 'אין שיחות שמורות עדיין')); return; }
+    chats.forEach(function (c) {
+      const d = mk('div', 'item' + (c.id === curId ? ' on' : ''));
+      const s = mk('span', '', (c.kind === 'image' ? '🎨 ' : '') + c.title);
+      const ed = mk('button', '', '✏️'); ed.title = 'שנה שם';
+      const x = mk('button', '', '✕'); x.title = 'מחק שיחה';
+      d.onclick = function () { openChat(c.id); };
+      ed.onclick = function (ev) { ev.stopPropagation(); startRename(d, c); };
+      x.onclick = function (ev) { ev.stopPropagation(); askDelete(d, c); };
+      d.appendChild(s); d.appendChild(ed); d.appendChild(x); box.appendChild(d);
+    });
+  }
+
+  function startRename(d, c) {
+    if (busy) return;
+    d.textContent = ''; d.onclick = null;
+    const inp = mk('input'); inp.value = c.title; inp.maxLength = 60; inp.style.cssText = 'flex:1;min-width:0;padding:5px 8px';
+    const ok = mk('button', '', '✓'), no = mk('button', '', '✕');
+    function save() {
+      const v = inp.value.trim();
+      if (!v || v === c.title) return renderList();
+      google.script.run
+        .withSuccessHandler(function (nt) { c.title = nt; renderList(); })
+        .withFailureHandler(function (e) { renderList(); handleErr(e); })
+        .apiRenameChat(token, c.id, v);
+    }
+    inp.onkeydown = function (e) { if (e.key === 'Enter') save(); else if (e.key === 'Escape') renderList(); };
+    inp.onclick = function (e) { e.stopPropagation(); };
+    ok.onclick = function (e) { e.stopPropagation(); save(); };
+    no.onclick = function (e) { e.stopPropagation(); renderList(); };
+    d.appendChild(inp); d.appendChild(ok); d.appendChild(no); inp.focus(); inp.select();
+  }
+
+  function askDelete(d, c) {
+    if (busy) return;
+    d.textContent = ''; d.onclick = null;
+    const q = mk('span', '', 'למחוק לצמיתות?'), y = mk('button', '', 'כן'), n = mk('button', '', 'לא');
+    y.onclick = function (e) { e.stopPropagation(); delChat(c.id); };
+    n.onclick = function (e) { e.stopPropagation(); renderList(); };
+    d.appendChild(q); d.appendChild(y); d.appendChild(n);
+  }
+
+  function delChat(id) {
+    google.script.run
+      .withSuccessHandler(function (st) {
+        if (st && st.dm) renderStatus(st);
+        chats = chats.filter(function (c) { return c.id !== id; });
+        if (id === curId) newChat(false); else renderList();
+      })
+      .withFailureHandler(function (e) { renderList(); handleErr(e); })
+      .apiDeleteChat(token, id);
+  }
+
+  function closeMenu() { $('side').classList.remove('open'); $('scrim').classList.remove('open'); }
+  $('menu').onclick = function () { $('side').classList.add('open'); $('scrim').classList.add('open'); };
+  $('scrim').onclick = closeMenu;
+
+  function emptyHint() {
+    msgsEl.textContent = '';
+    msgsEl.appendChild(mk('div', 'empty', 'שיחה חדשה. כתוב הודעה כדי להתחיל.'));
+  }
+
+  function newChat(force) {
+    if (busy && !force) return;
+    curId = ''; msgs = []; emptyHint(); renderList(); closeMenu();
+    if (!locked) t.focus();
+  }
+  $('newchat').onclick = function () { newChat(false); };
+
+  function openChat(id) {
+    closeMenu();
+    if (busy || id === curId) return;
+    busy = true; refreshInput();
+    msgsEl.textContent = ''; add('ai', 'טוען שיחה...');
+    google.script.run
+      .withSuccessHandler(function (result) {
+        busy = false;
+
+        // תמיכה במבנה החדש ובמבנה הישן
+        var response = result || {};
+        var messages = Array.isArray(response)
+          ? response
+          : (Array.isArray(response.msgs) ? response.msgs : []);
+
+        // שמירת סוג השיחה
+        var chatKind = response.kind || 'chat';
+
+        curId = id;
+        $('chatMode').value = chatKind === 'image' ? 'image' : 'general';
+        syncMode();
+        msgs = messages;
+
+        msgsEl.textContent = '';
+
+        if (!msgs.length) {
+          emptyHint();
+        } else {
+          msgs.forEach(renderMsg);
+        }
+
+        renderList();
+        refreshInput();
+      })
+      .withFailureHandler(function (err) { busy = false; msgsEl.textContent = ''; refreshInput(); handleErr(err); })
+      .apiOpenChat(token, id);
+  }
+
+  function namesOf(m) {
+    return m.files ? m.files.map(function (f) { return f.name; }) : (m.f || []).map(function (f) { return f.n; });
+  }
+  function renderMsg(m) {
+    if (m.r === 'u') {
+      add('me', m.t, {
+        names: namesOf(m),
+        ni: m.ni,
+        thumbs: m.thumbs
+      });
+    } else {
+      add('ai', m.t, {
+        g: m.g,
+        g2: m.g2,
+        mailed: m.m,
+        legacy: m.i && !m.g,
+        p: m.p
+      });
+    }
+  }
+
+  // ---------- מכסות ----------
+  function refreshInput() {
+    b.disabled = busy || locked || !!viewAs;
+    t.disabled = locked || !!viewAs;
+    $('attach').disabled = busy || locked || !!viewAs;
+  }
+
+  function chip(id, label, pair, ownKey, admin) {
+    const el = $(id);
+
+    if (admin) {
+      el.textContent =
+        label + ' ' + pair[0] + ' · ללא הגבלה' +
+        (ownKey ? ' 🔑' : '');
+
+      el.className = 'chip own';
+      return;
+    }
+
+    el.textContent =
+      label + ' ' + pair[0] + '/' + pair[1] +
+      (ownKey ? ' 🔑' : '');
+
+    el.className = 'chip' +
+      (pair[0] >= pair[1] ? ' full' :
+      (pair[0] / Math.max(pair[1], 1) >= 0.8 ? ' warn' : ''));
+  }
+
+  function savedChip(id, label, pair, admin) {
+    const el = $(id);
+    if (admin) { el.textContent = label + ' ' + pair[0] + ' · ללא הגבלה'; el.className = 'chip own'; return; }
+    el.textContent = label + ' ' + pair[0] + '/' + pair[1];
+    el.className = 'chip' + (pair[0] >= pair[1] ? ' full' : (pair[0] / Math.max(pair[1], 1) >= 0.8 ? ' warn' : ''));
+  }
+
+  function renderStatus(s) {
+    myName = s.nm || '';
+    if (!s) return;
+    $('who').textContent = (s.nm || myEmail) + (s.ad ? ' (מנהל)' : '');
+    chip('c-dm', 'הודעות', s.dm, s.ownG, s.ad);
+    chip('c-di', 'תמונות', s.di, s.ownC, s.ad);
+    chip('c-wm', 'הודעות', s.wm, s.ownG, s.ad);
+    chip('c-wi', 'תמונות', s.wi, s.ownC, s.ad);
+    if (s.si) { savedChip('c-si', '📷 תמונות', s.si, s.ad); savedChip('c-sf', '📄 קבצים', s.sf, s.ad); }
+    const st = $('state');
+    if (s.msgBlock) { st.className = 'state bad'; st.textContent = 'חסום עד ' + s.msgBlock.until; setLocked(true, 'חסום: הגעת למכסה', 'אפשר לחזור לעבוד ' + s.msgBlock.until); }
+    else if (s.imgBlock) { st.className = 'state warn'; st.textContent = 'תמונות חסומות עד ' + s.imgBlock.until; setLocked(false); }
+    else { st.className = 'state'; st.textContent = 'פעיל'; setLocked(false); }
+  }
+
+  function setLocked(v, title, detail) {
+    locked = v;
+    if (v) { banner.hidden = false; banner.className = ''; banner.textContent = title + ' · ' + detail; }
+    else if (banner.className !== 'google') { banner.hidden = true; }
+    refreshInput();
+  }
+
+  function showGoogle(bl) {
+    banner.hidden = false; banner.className = 'google';
+    banner.textContent = bl.title + ' · ' + bl.detail;
+  }
+
+  // ---------- הודעות ----------
+  function note(bub, txt, isErr) {
+    const n = mk('div', 'note' + (isErr ? ' bad' : ''), txt);
+    bub.appendChild(n);
+    return n;
+  }
+
+  // ---------- הצגת טקסט עם בלוקי קוד ----------
+  function copyText_(txt, btn) {
+    function ok() { const old = btn.textContent; btn.textContent = '✓'; setTimeout(function () { btn.textContent = old; }, 1800); }
+    function fallback() {
+      const tmp = document.createElement('textarea');
+      tmp.value = txt; document.body.appendChild(tmp); tmp.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      tmp.remove(); ok();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fallback);
+    else fallback();
+  }
+
+  function addBold_(parent, s) {
+    const re = /(\*\*[^*\n]+?\*\*|__[^_\n]+?__|~~[^~\n]+?~~|`[^`\n]+`|\*[^*\n]+?\*|_[^_\n]+?_)/g;
+    let last = 0, m;
+
+    while ((m = re.exec(s))) {
+      if (m.index > last) {
+        parent.appendChild(document.createTextNode(s.slice(last, m.index)));
+      }
+
+      const token = m[0];
+      let el, content;
+
+      if (token.startsWith('**') || token.startsWith('__')) {
+        el = mk('strong');
+        content = token.slice(2, -2);
+      } else if (token.startsWith('~~')) {
+        el = mk('del');
+        content = token.slice(2, -2);
+      } else if (token.startsWith('`')) {
+        el = mk('code', 'ic');
+        content = token.slice(1, -1);
+      } else {
+        el = mk('em');
+        content = token.slice(1, -1);
+      }
+
+      el.textContent = content;
+      parent.appendChild(el);
+      last = re.lastIndex;
+    }
+
+    if (last < s.length) {
+      parent.appendChild(document.createTextNode(s.slice(last)));
+    }
+  }
+
+  function addText_(parent, s) {
+    s.split(/(https?:\/\/[^\s<>"'()]+)/).forEach(function (x, i) {
+      if (i % 2) {
+        let url = x, tail = '';
+        const m = url.match(/[.,;:!?]+$/);
+        if (m) {
+          tail = m[0];
+          url = url.slice(0, -tail.length);
+        }
+
+        const a = mk('a', '', url);
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.style.cssText = 'direction:ltr;unicode-bidi:embed;word-break:break-all;text-align:start;font-size:inherit';
+        parent.appendChild(a);
+
+        if (tail) parent.appendChild(document.createTextNode(tail));
+      } else if (x) {
+        addBold_(parent, x);
+      }
+    });
+  }
+
+  function addInline_(parent, s) {
+    if (!s) return;
+    addText_(parent, s);
+  }
+
+  function renderRich(bub, text) {
+    text = String(text || '');
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+
+    let paragraph = [];
+    let list = null;
+    let quote = null;
+    let code = null;
+    let codeLang = '';
+
+    function flushParagraph() {
+      if (!paragraph.length) return;
+
+      const p = mk('div');
+      paragraph.forEach(function (line, i) {
+        if (i) p.appendChild(document.createElement('br'));
+        addInline_(p, line);
+      });
+
+      bub.appendChild(p);
+      paragraph = [];
+    }
+
+    function flushList() {
+      if (list) {
+        bub.appendChild(list);
+        list = null;
+      }
+    }
+
+    function flushQuote() {
+      if (quote) {
+        bub.appendChild(quote);
+        quote = null;
+      }
+    }
+
+    function flushAll() {
+      flushParagraph();
+      flushList();
+      flushQuote();
+    }
+
+    function addCodeBlock(content, lang) {
+      const box = mk('div', 'codebox');
+      const head = mk('div', 'codehead');
+
+      head.appendChild(mk('span', '', lang || 'code'));
+
+      const cb = mk('button', 'sec', '⧉');
+      cb.type = 'button';
+      cb.title = 'העתק קוד';
+      cb.style.padding = '4px 9px';
+      cb.style.fontSize = '12px';
+      cb.onclick = function () {
+        copyText_(content, cb);
+      };
+
+      head.appendChild(cb);
+
+      const pre = mk('pre');
+      pre.appendChild(mk('code', '', content));
+
+      box.appendChild(head);
+      box.appendChild(pre);
+      bub.appendChild(box);
+    }
+
+    lines.forEach(function (line) {
+      const fence = line.match(/^\s*(```|''')\s*([^\s]*)?.*$/);
+
+      // פתיחה או סגירה של בלוק קוד
+      if (fence) {
+        if (!code) {
+          flushAll();
+          code = fence[1];
+          codeLang = (fence[2] || '').trim();
+          code = { marker: code, content: '' };
+        } else if (fence[1] === code.marker) {
+          addCodeBlock(code.content.replace(/\n$/, ''), codeLang);
+          code = null;
+          codeLang = '';
+        }
+        return;
+      }
+
+      // בתוך בלוק קוד לא מפענחים סימוני Markdown
+      if (code) {
+        code.content += line + '\n';
+        return;
+      }
+
+      // שורה ריקה
+      if (!line.trim()) {
+        flushAll();
+        return;
+      }
+
+      // קו מפריד ---
+      if (/^\s*(?:---+|___+|\*\*\*+)\s*$/.test(line)) {
+        flushAll();
+        bub.appendChild(mk('hr'));
+        return;
+      }
+
+      // כותרות # עד ######
+      const heading = line.match(/^\s*(#{1,6})\s*(.*?)\s*#*\s*$/);
+      if (heading) {
+        flushAll();
+        const level = heading[1].length;
+        const h = mk('h' + level);
+        h.style.margin = '10px 0 6px';
+        h.style.lineHeight = '1.4';
+        addInline_(h, heading[2]);
+        bub.appendChild(h);
+        return;
+      }
+
+      // ציטוט >
+      const quoteMatch = line.match(/^\s*>\s?(.*)$/);
+      if (quoteMatch) {
+        flushParagraph();
+        flushList();
+
+        if (!quote) {
+          quote = mk('blockquote');
+          quote.style.cssText = 'margin:6px 0;padding:5px 12px;border-inline-start:3px solid var(--brand);color:var(--muted)';
+        }
+
+        if (quote.childNodes.length) {
+          quote.appendChild(document.createElement('br'));
+        }
+
+        addInline_(quote, quoteMatch[1]);
+        return;
+      }
+
+      flushQuote();
+
+      // רשימה ממוספרת
+      const ordered = line.match(/^\s*\d+[.)]\s+(.*)$/);
+
+      // רשימת תבליטים
+      const unordered = line.match(/^\s*[-+*]\s+(.*)$/);
+
+      if (ordered || unordered) {
+        flushParagraph();
+
+        const type = ordered ? 'ol' : 'ul';
+
+        if (!list || list.tagName.toLowerCase() !== type) {
+          flushList();
+          list = mk(type);
+          list.style.margin = '5px 0';
+          list.style.paddingInlineStart = '25px';
+        }
+
+        const li = mk('li');
+        addInline_(li, (ordered || unordered)[1]);
+        list.appendChild(li);
+        return;
+      }
+
+      flushList();
+
+      // טקסט רגיל
+      paragraph.push(line);
+    });
+
+    if (code) {
+      addCodeBlock(code.content.replace(/\n$/, ''), codeLang);
+    }
+
+    flushAll();
+  }
+
+  function makeTile_(kind, src, name) {
+    const t1 = mk('div', 'ftile');
+    const box = mk('div', 'tbox' + (kind === 'empty' ? ' empty' : ''));
+    if (kind === 'img') { const im = document.createElement('img'); im.src = src; box.appendChild(im); }
+    else box.textContent = kind === 'file' ? '📄' : '🖼️';
+    t1.appendChild(box);
+    t1.appendChild(mk('div', 'tname', name));
+    return t1;
+  }
+
+  function add(who, text, extra) {
+    extra = extra || {};
+    const em = msgsEl.querySelector('.empty'); if (em) em.remove();
+    const row = mk('div', 'row ' + who + (extra.error ? ' err' : ''));
+    row.appendChild(mk('div', 'label', who === 'ai' ? 'AI' : (myName || 'אני')));
+    const bub = mk('div', 'bubble');
+    renderRich(bub, text);
+    const tiles = mk('div', 'tiles');
+    const th = extra.thumbs || [];
+    th.forEach(function (src, i) { tiles.appendChild(makeTile_('img', src, 'תמונה ' + (i + 1))); });
+    for (let i = 0; i < Math.max(0, (extra.ni || 0) - th.length); i++) tiles.appendChild(makeTile_('empty', '', 'תמונה'));
+    (extra.names || []).forEach(function (n) { tiles.appendChild(makeTile_('file', '', n)); });
+    if (tiles.childNodes.length) { bub.classList.add('hastiles'); bub.insertBefore(tiles, bub.firstChild); }
+    if (extra.legacy) note(bub, '🖼️ נוצרה תמונה (לא נשמרה בהיסטוריה)');
+    if (extra.g) {
+      if (extra.g2) bub.appendChild(mk('div', 'note', 'אפשרות 1'));
+      imageBox(bub, extra.g, extra.mailed, false, extra.p);
+    }
+    if (extra.g2) {
+      bub.appendChild(mk('div', 'note', 'אפשרות 2'));
+      imageBox(bub, extra.g2, extra.mailed, false, extra.p);
+    }
+    row.appendChild(bub);
+
+    const msgActions = mk('div');
+    msgActions.style.display = 'flex';
+    msgActions.style.gap = '6px';
+    msgActions.style.marginTop = '4px';
+
+    const copyBtn = mk('button', 'sec', '⧉ העתק');
+    copyBtn.type = 'button';
+    copyBtn.style.padding = '4px 9px';
+    copyBtn.style.fontSize = '12px';
+
+    copyBtn.onclick = async function () {
+      try {
+        await navigator.clipboard.writeText(String(text || ''));
+        copyBtn.textContent = '✓ הועתק';
+      } catch (e) {
+        const tmp = document.createElement('textarea');
+        tmp.value = String(text || '');
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        tmp.remove();
+        copyBtn.textContent = '✓ הועתק';
+      }
+
+      setTimeout(function () {
+        copyBtn.textContent = '⧉ העתק';
+      }, 1800);
+    };
+
+    msgActions.appendChild(copyBtn);
+
+    if (who === 'me') {
+      const editBtn = mk('button', 'sec', '✎ ערוך');
+      editBtn.type = 'button';
+      editBtn.style.padding = '4px 9px';
+      editBtn.style.fontSize = '12px';
+
+      editBtn.onclick = function () {
+        t.value = String(text || '');
+        t.focus();
+        t.setSelectionRange(t.value.length, t.value.length);
+      };
+
+      msgActions.appendChild(editBtn);
+    }
+
+    row.appendChild(msgActions);
+    msgsEl.appendChild(row);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+    return row;
+  }
+
+  function typing() {
+    const row = add('ai', '');
+    const bub = row.querySelector('.bubble');
+    bub.innerHTML = '<span class="dots"><span></span><span></span><span></span></span><span class="stage"></span>';
+    return row;
+  }
+
+  // ---------- טעינת תמונות מ-Drive (בתור, עם הגבלת זמן) ----------
+  const imgCache = {}, imgQueue = [];
+  let imgBusy = false;
+  function fetchImage(id, cb) {
+    if (imgCache[id]) return cb(null, imgCache[id]);
+    imgQueue.push({ id: id, cb: cb }); pumpImages();
+  }
+  function pumpImages() {
+    if (imgBusy || !imgQueue.length) return;
+    imgBusy = true;
+    const it = imgQueue.shift();
+    let settled = false;
+    const to = setTimeout(function () { end(new Error('פג הזמן')); }, 45000);
+    function end(err, url) {
+      if (settled) return; settled = true; clearTimeout(to); imgBusy = false;
+      if (url) imgCache[it.id] = url;
+      it.cb(err, url); pumpImages();
+    }
+    google.script.run
+      .withSuccessHandler(function (r) { end(null, 'data:' + r.mime + ';base64,' + r.data); })
+      .withFailureHandler(function (e) { end(e); })
+      .apiGetImage(token, it.id);
+  }
+
+  function imageBox(bub, fileId, mailed, live, prompt) {
+    const wrap = mk('div', 'image-wrap');
+    const img = mk('img');
+    img.style.display = 'none';
+    const st = mk('div', 'note', '🖼️ טוען תמונה...');
+
+    wrap.appendChild(img);
+    wrap.appendChild(st);
+    bub.appendChild(wrap);
+
+    function load() {
+      st.className = 'note';
+      st.textContent = '🖼️ טוען תמונה...';
+
+      fetchImage(fileId, function (err, url) {
+        if (err) {
+          st.className = 'note bad';
+          st.textContent = '⚠️ לא הצלחתי לטעון את התמונה (' + errText(err) + ')';
+          const retry = mk('a', '', 'נסה שוב');
+          retry.onclick = load;
+          st.appendChild(retry);
+          return;
+        }
+
+        img.src = url;
+        img.style.display = 'block';
+
+        const txt = mailed ? '✉️ נשלחה למייל' : (live ? '⚠️ התמונה נוצרה אך לא נשלחה למייל' : '');
+        if (txt) {
+          st.className = 'note' + (mailed ? '' : ' bad');
+          st.textContent = txt;
+        } else {
+          st.remove();
+        }
+
+        const actions = mk('div', 'image-actions');
+
+        const download = mk('button', '', '⬇');
+        download.type = 'button';
+        download.title = 'הורדת תמונה';
+        download.onclick = function () {
+          download.disabled = true;
+          download.textContent = '⏳';
+          google.script.run
+            .withSuccessHandler(function (r) {
+              download.disabled = false;
+              download.textContent = '⬇';
+              if (!r || !r.data) return alert('לא ניתן להוריד את תמונת המקור.');
+              downloadImageUrl('data:' + r.mime + ';base64,' + r.data);
+            })
+            .withFailureHandler(function (e) {
+              download.disabled = false;
+              download.textContent = '⬇';
+              alert('שגיאה בהורדת תמונת המקור: ' + errText(e));
+            })
+            .apiGetImage(token, fileId);
+        };
+        actions.appendChild(download);
+
+        if (prompt) {
+          const edit = mk('button', '', '✎');
+          edit.type = 'button';
+          edit.title = 'עריכת תמונה מחדש';
+          edit.onclick = function () { editImage(fileId, prompt); };
+          actions.appendChild(edit);
+        }
+
+        wrap.appendChild(actions);
+        msgsEl.scrollTop = msgsEl.scrollHeight;
+      });
+    }
+
+    load();
+  }
+  
+  function addContinue_(row) {
+    const b2 = mk('button', '', '⏩ המשך');
+    b2.type = 'button';
+    b2.style.cssText = 'margin-top:8px;padding:6px 14px;font-size:13px';
+    b2.onclick = function () {
+      b2.remove();
+      t.value = 'המשך בדיוק מהמקום שבו נעצרת, בלי לחזור על מה שכבר כתבת.';
+      $('f').requestSubmit();
+    };
+    row.appendChild(b2);
+  }
+
+  function downloadImageUrl(url) {
+    if (!url) return;
+
+    let ext = 'jpg';
+
+    if (url.indexOf('data:image/png') === 0) ext = 'png';
+    else if (url.indexOf('data:image/webp') === 0) ext = 'webp';
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'AI-image.' + ext;
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function addImageDownload(container, url) {
+    const btn = mk('button', 'sec', '⬇️ הורדת תמונה');
+
+    btn.style.marginTop = '9px';
+
+    btn.onclick = function () {
+      downloadImageUrl(url);
+    };
+
+    container.appendChild(btn);
+  }
+
+  // ---------- הרצת קריאה לשרת עם שלבים, שעון, זיהוי תקיעה והתאוששות ----------
+  function runJob(fn, buildArgs, opt) {
+    const jobId = newJob(), t0 = Date.now();
+    let done = false, seen = false, stage = opt.first, stageAt = t0, polling = false, dog = null;
+
+    function ui() {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      let txt;
+      if (!seen && s >= 12) txt = 'ממתין לשרת... (' + s + ' שניות)';
+      else {
+        txt = stage + ' (' + s + ' שניות)';
+        if ((Date.now() - stageAt) / 1000 >= 45) txt += ' · לוקח יותר מהרגיל';
+      }
+      opt.onTick(txt);
+    }
+    const tick = setInterval(ui, 1000);
+    const poll = setInterval(function () {
+      if (done || polling) return;
+      polling = true;
+      google.script.run
+        .withSuccessHandler(function (p) {
+          polling = false;
+          if (done || !p) return;
+          seen = true;
+          if (p.s !== stage) { stage = p.s; stageAt = Date.now(); }
+        })
+        .withFailureHandler(function () { polling = false; })
+        .apiProgress(token, jobId);
+    }, 2500);
+
+    function finish(cb) { if (done) return; done = true; clearInterval(tick); clearInterval(poll); clearTimeout(dog); cb(); }
+
+    function recover(tries, err) {
+      function next() {
+        if (done) return;
+        if (tries > 0) setTimeout(function () { recover(tries - 1, err); }, 3000);
+        else finish(function () { opt.onFail(err, { seen: seen, stage: stage }); });
+      }
+      google.script.run
+        .withSuccessHandler(function (r) { if (done) return; if (r) finish(function () { opt.onDone(r); }); else next(); })
+        .withFailureHandler(next)
+        .apiJobResult(token, jobId);
+    }
+
+    dog = setTimeout(function () { if (!done) recover(4, new Error('TIMEOUT')); }, opt.maxSec * 1000);
+
+    const runner = google.script.run
+      .withSuccessHandler(function (r) { if (!done) finish(function () { opt.onDone(r); }); })
+      .withFailureHandler(function (err) {
+        if (done) return;
+        if (isSession(err)) return finish(function () { opt.onFail(err, { session: true }); });
+        recover(3, err);
+      });
+    runner[fn].apply(runner, buildArgs(jobId));
+    ui();
+  }
+
+  function failText(err, info) {
+    const raw = errText(err);
+    if (/418/.test(raw)) return 'החיבור נחסם בדרך (HTTP 418). זו לא שגיאה של גוגל, אלא כנראה מסנן (כמו נטפרי) שחסם את התגובה. נסה שוב.';
+    if (raw === 'TIMEOUT') {
+      return info.seen
+        ? 'לא התקבלה תשובה בזמן. השרת עצר בשלב: "' + info.stage + '". סביר שגוגל איטית או עמוסה. נסה שוב.'
+        : 'הבקשה לא הגיעה לשרת, או שהחיבור נחסם בדרך (למשל על ידי מסנן). בדוק את החיבור ונסה שוב.';
+    }
+    return raw;
+  }
+
+  // ---------- שמירה ----------
+  function saveExchange(id, um, am) {
+    google.script.run
+      .withSuccessHandler(function (s) {
+        $('savewarn').hidden = true;
+        if (s.f && s.f.length) um.f = s.f;
+        if (s.status) renderStatus(s.status);
+        if (s.skipped) flash('קבצי הטקסט לא נשמרו בהיסטוריה: הגעת למגבלת הקבצים השמורים. מחיקת שיחות ישנות תפנה מקום.');
+        const c = chats.find(function (x) { return x.id === id; });
+        if (c) { c.title = s.title; c.updated = s.updated; chats.sort(function (a, b2) { return b2.updated - a.updated; }); renderList(); }
+      })
+      .withFailureHandler(function (err) {
+        if (isSession(err)) return handleErr(err);
+        $('savewarn').hidden = false;
+      })
+      .apiSave(token, id,
+        { t: um.t, files: um.files || [], ni: um.ni || 0 },
+        { t: am.t, g: am.g || '', g2: am.g2 || '', m: am.m ? 1 : 0, p: am.p || '', s: am.s || 0 },
+        $('chatMode').value === 'image' ? 'image' : 'chat');
+  }
+
+  function addChatEntry(id, text, isNew) {
+    if (isNew) {
+      chats.unshift({ id: id, title: text.slice(0, 40), updated: Date.now(), kind: $('chatMode').value === 'image' ? 'image' : 'chat' });
+      renderList();
+    }
+  }
+
+  function lastImageMsg() {
+    for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].r === 'a' && msgs[i].s) return msgs[i];
+    return null;
+  }
+
+  let editTarget = null;
+
+  async function editImage(fileId, originalPrompt) {
+    if (busy || locked) return;
+
+    if (!fileId || !originalPrompt) {
+      alert('לא ניתן לערוך את התמונה הזאת.');
+      return;
+    }
+
+    editTarget = {
+      fileId: fileId,
+      prompt: originalPrompt
+    };
+
+    $('edit-request').value = '';
+    editExtra = []; renderEditAtt();
+    $('editModal').classList.add('open');
+    $('edit-request').focus();
+  }
+
+  $('edit-cancel').onclick = function () {
+    $('editModal').classList.remove('open');
+    editTarget = null;
+    editExtra = []; renderEditAtt();
+  };
+
+  $('edit-submit').onclick = async function () {
+    if (busy || locked || !editTarget) return;
+
+    const request = $('edit-request').value.trim();
+
+    if (!request) {
+      $('edit-request').focus();
+      return;
+    }
+
+    const fileId = editTarget.fileId;
+    const originalPrompt = editTarget.prompt;
+
+    const extraSend = editExtra.map(function (a) { return { mime: a.mime, data: a.data, w: a.w, h: a.h }; });
+    const extraThumbs = editExtra.map(function (a) { return a.thumb; });
+    editExtra = []; renderEditAtt();
+    $('editModal').classList.remove('open');
+    editTarget = null;
+
+    const userText = 'עריכת תמונה: ' + request.slice(0, 500);
+    const um = { r: 'u', t: userText };
+
+    const userRow = add('me', userText, { thumbs: extraThumbs });
+    const aiRow = add('ai', '');
+    const bub = aiRow.querySelector('.bubble');
+
+    const progress = mk('div', 'note', '🎨 מכין את התמונה לעריכה...');
+    bub.appendChild(progress);
+
+    busy = true;
+    refreshInput();
+
+    function finish(am) {
+      progress.remove();
+
+      if (am.g) {
+        imageBox(bub, am.g, !!am.m, true, originalPrompt);
+      }
+
+      msgs.push(um);
+      msgs.push(am);
+
+      addChatEntry(curId, userText, false);
+      saveExchange(curId, um, am);
+
+      busy = false;
+      refreshInput();
+
+      if (!locked) t.focus();
+    }
+
+    runJob(
+      'apiImage',
+
+      function (jobId) {
+        return [
+          token,
+          {
+            text: request,
+            isEdit: true,
+            editId: fileId,
+            imgs: extraSend
+          },
+          jobId
+        ];
+      },
+
+      {
+        first: 'עורך את התמונה...',
+        maxSec: 180,
+
+        onTick: function (txt) {
+          progress.textContent = '🎨 ' + txt;
+        },
+
+        onDone: function (ir) {
+          if (ir.status) renderStatus(ir.status);
+
+          if (ir.error) {
+            note(bub, '⚠️ ' + ir.error, true);
+
+            finish({
+              r: 'a',
+              t: 'עריכת התמונה נכשלה: ' + ir.error
+            });
+
+            return;
+          }
+
+          const am = {
+            r: 'a',
+            t: 'הנה התמונה לאחר העריכה:',
+            g: ir.g || '',
+            m: ir.mailed ? 1 : 0,
+            p: originalPrompt,
+            s: ir.s
+          };
+
+          if (!ir.g && ir.image) {
+            const im = mk('img');
+            im.src = ir.image;
+            bub.appendChild(im);
+            addImageDownload(bub, ir.image);
+          }
+
+          if (!ir.mailed && ir.mailError) {
+            note(bub, '⚠️ שליחת המייל נכשלה: ' + ir.mailError, true);
+          }
+
+          finish(am);
+        },
+
+        onFail: function (err, info) {
+          if (info.session) {
+            userRow.remove();
+            aiRow.remove();
+            busy = false;
+            return handleErr(err);
+          }
+
+          note(bub, '⚠️ ' + failText(err, info), true);
+
+          finish({
+            r: 'a',
+            t: 'עריכת התמונה נכשלה.'
+          });
+        }
+      }
+    );
+  };
+
+  // ---------- יצירת תמונה: ריבוע מהבהב, שלבים ושעון ----------
+  function runImage(id, um, r, isNew, sourceImageData) {
+    const row = add('ai', r.text);
+    const bub = row.querySelector('.bubble');
+    const box = mk('div'), ph = mk('div', 'imgph'), gl = mk('div', 'genbox');
+    const gt = mk('span');
+    gl.appendChild(mk('span', 'spin')); gl.appendChild(gt); box.appendChild(ph); box.appendChild(gl); bub.appendChild(box);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+    const lm = r.sameSeed ? lastImageMsg() : null;
+    const seed = lm && lm.s ? lm.s : null;
+    const o = r.opts || {};
+
+    function finish(am) {
+      box.remove(); busy = false; msgs.push(am);
+      addChatEntry(id, um.t, isNew);
+      saveExchange(id, um, am);
+      refreshInput(); if (!locked) t.focus();
+    }
+
+    runJob('apiImage', function (jobId) {
+      return [
+        token,
+        {
+          text: r.imagePrompt,
+          prevSeed: seed || 0,
+          prevPrompt: '',
+          isEdit: false,
+          style: o.style || 'none',
+          bg: o.bg || 'none',
+          size: o.size || null,
+          count: o.count || 1,
+          imgs: sourceImageData ? [{ mime: 'image/jpeg', data: sourceImageData }] : []
+        },
+        jobId
+      ];
+    }, {
+      first: 'מתחיל ליצור תמונה...', maxSec: (o.count === 2 ? 220 : 150),
+      onTick: function (txt) { gt.textContent = '🎨 ' + txt; },
+      onDone: function (ir) {
+        if (ir.status) renderStatus(ir.status);
+        if (ir.error) { note(bub, '⚠️ ' + ir.error, true); return finish({ r: 'a', t: r.text + '\n\n' + ir.error }); }
+
+        const am = { r: 'a', t: r.text, g: ir.g || '', m: ir.mailed ? 1 : 0, p: ir.p || r.imagePrompt, s: ir.s };
+        const second = ir.second;
+        if (second && second.g) am.g2 = second.g;
+
+        if (second) bub.appendChild(mk('div', 'note', 'אפשרות 1'));
+
+        if (ir.g) {
+          imageBox(bub, ir.g, ir.mailed, true, am.p);
+        } else if (ir.image) {
+          const im = mk('img'); im.src = ir.image; bub.appendChild(im);
+          addImageDownload(bub, ir.image);
+          note(bub, ir.noSpace
+            ? '⚠️ התמונה לא נשמרה בהיסטוריה: הגעת למגבלת התמונות השמורות.' + (ir.mailed ? ' נשלחה למייל.' : '')
+            : '⚠️ התמונה לא נשמרה בהיסטוריה' + (ir.saveError ? ' (' + ir.saveError + ')' : '') + (ir.mailed ? ' אבל נשלחה למייל' : ''), true);
+        }
+
+        if (second) {
+          bub.appendChild(mk('div', 'note', 'אפשרות 2'));
+          if (second.g) {
+            imageBox(bub, second.g, ir.mailed, true, am.p);
+          } else if (second.image) {
+            const im2 = mk('img'); im2.src = second.image; bub.appendChild(im2);
+            addImageDownload(bub, second.image);
+            note(bub, '⚠️ התמונה השנייה לא נשמרה בהיסטוריה.', true);
+          }
+        }
+        if (ir.partial) note(bub, 'נוצרה תמונה אחת בלבד (בגלל מכסה או זמן).', false);
+        if (!ir.mailed && ir.mailError) note(bub, '⚠️ שליחת המייל נכשלה: ' + ir.mailError, true);
+        finish(am);
+      },
+      onFail: function (err, info) {
+        if (info.session) { box.remove(); return handleErr(err); }
+        note(bub, '⚠️ ' + failText(err, info), true);
+        finish({ r: 'a', t: r.text + '\n\n(יצירת התמונה נכשלה)' });
+      }
+    });
+  }
+
+  function b64ToBlobUrl_(b64, mime) {
+    const bin = atob(b64), arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([arr], { type: mime }));
+  }
+
+  function buildWavBlob_(chunks, rate) {
+    const arrs = chunks.map(function (b64) {
+      const bin = atob(b64), a = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+      return a;
+    });
+    let total = 0;
+    arrs.forEach(function (a) { total += a.length; });
+    const len = total - (total % 2);
+    const buf = new ArrayBuffer(44 + len), dv = new DataView(buf), u8 = new Uint8Array(buf);
+    function s(o, str) { for (let i = 0; i < str.length; i++) dv.setUint8(o + i, str.charCodeAt(i)); }
+    s(0, 'RIFF'); dv.setUint32(4, 36 + len, true); s(8, 'WAVE'); s(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true);
+    dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); s(36, 'data'); dv.setUint32(40, len, true);
+    let off = 44;
+    arrs.forEach(function (a) {
+      const room = 44 + len - off;
+      if (room <= 0) return;
+      u8.set(a.length > room ? a.subarray(0, room) : a, off);
+      off += a.length;
+    });
+    return { blob: new Blob([buf], { type: 'audio/wav' }), bytes: len, sec: len / (rate * 2) };
+  }
+
+  function runTts(id, um, speakText, isNew) {
+    const row = add('ai', '');
+    const bub = row.querySelector('.bubble');
+    const gl = mk('div', 'genbox'), gt = mk('span');
+    gl.appendChild(mk('span', 'spin')); gl.appendChild(gt); bub.appendChild(gl);
+
+    function finish(am) {
+      gl.remove(); busy = false; msgs.push(am);
+      addChatEntry(id, um.t, isNew);
+      saveExchange(id, um, am);
+      refreshInput(); if (!locked) t.focus();
+    }
+
+    runJob('apiTts', function (jobId) {
+      return [token, { text: speakText, voice: $('tts-voice').value, speed: $('tts-speed').value }, jobId];
+    }, {
+      first: 'מתחיל הקראה...', maxSec: 280,
+      onTick: function (txt) { gt.textContent = '🔊 ' + txt; },
+      onDone: function (r) {
+        if (r.status) renderStatus(r.status);
+        if (r.error) { note(bub, '⚠️ ' + r.error, true); return finish({ r: 'a', t: 'ההקראה נכשלה: ' + r.error }); }
+
+        let w;
+        try { w = buildWavBlob_(r.chunks, r.rate); }
+        catch (e) { note(bub, '⚠️ לא הצלחתי לבנות את קובץ השמע.', true); return finish({ r: 'a', t: 'ההקראה נכשלה.' }); }
+        const url = URL.createObjectURL(w.blob);
+        const secTxt = Math.round(w.sec);
+
+        bub.insertBefore(document.createTextNode('🔊 ההקראה מוכנה (' + secTxt + ' שניות):'), bub.firstChild);
+        const au = document.createElement('audio');
+        au.controls = true; au.src = url; au.style.cssText = 'display:block;width:100%;margin-top:8px';
+        bub.appendChild(au);
+
+        const dl = mk('a', '', '⬇️ הורדת קובץ שמע');
+        dl.href = url; dl.download = 'הקראה.wav';
+        dl.style.cssText = 'display:inline-block;margin-top:8px;font-size:13px';
+        bub.appendChild(dl);
+
+        const mailBtn = mk('button', 'sec', '✉️ שלח למייל');
+        mailBtn.type = 'button';
+        mailBtn.style.cssText = 'margin-top:8px;margin-inline-start:10px;padding:5px 12px;font-size:13px';
+        mailBtn.onclick = function () {
+          mailBtn.disabled = true; mailBtn.textContent = '⏳ שולח...';
+          const fr = new FileReader();
+          fr.onload = function () {
+            google.script.run
+              .withSuccessHandler(function (x) { mailBtn.textContent = '✓ נשלח אל ' + x.to; })
+              .withFailureHandler(function (e) {
+                mailBtn.disabled = false; mailBtn.textContent = '✉️ שלח למייל';
+                if (isSession(e)) handleErr(e); else note(bub, '⚠️ ' + errText(e), true);
+              })
+              .apiMailAudio(token, String(fr.result).split(',')[1], 'הקראה');
+          };
+          fr.readAsDataURL(w.blob);
+        };
+        bub.appendChild(mailBtn);
+
+        bub.appendChild(mk('div', 'note', 'קובץ השמע לא נשמר בהיסטוריה. הורד אותו אם תרצה לשמור.'));
+        if (r.status && r.status.ad) {
+          const cc = r.chunks.reduce(function (s, c) { return s + c.length; }, 0);
+          note(bub, 'אבחון: שרת: ' + r.n + ' חלקים, ' + r.chars + ' תווים, ' + r.bytes + ' בייטים. ' +
+            'דפדפן: ' + r.chunks.length + ' חלקים, ' + cc + ' תווים, ' + w.bytes + ' בייטים בקובץ.', false);
+        }
+        finish({ r: 'a', t: '🔊 הקראת טקסט (' + secTxt + ' שניות). קובץ השמע לא נשמר בהיסטוריה.' });
+      },
+      onFail: function (err, info) {
+        if (info.session) { gl.remove(); return handleErr(err); }
+        note(bub, '⚠️ ' + failText(err, info), true);
+        finish({ r: 'a', t: 'ההקראה נכשלה.' });
+      }
+    });
+  }
+
+  // ---------- קבצים מצורפים ----------
+  function flash(msg) {
+    const m = $('attmsg'); m.textContent = msg;
+    clearTimeout(attTimer); attTimer = setTimeout(function () { m.textContent = ''; }, 6000);
+  }
+
+  function renderAtt() {
+    const bar = $('attbar'); bar.textContent = '';
+    if (!pending.length) return;
+    bar.appendChild(mk('div', 'attHead', '📎 מצורפים להודעה (' + pending.length + ')'));
+    const grid = mk('div', 'attGrid');
+    pending.forEach(function (a, i) {
+      const c = mk('div', 'attCard');
+      if (a.kind === 'image') { const im = mk('img'); im.src = a.thumb; c.appendChild(im); }
+      else c.appendChild(mk('div', 'attIcon', '📄'));
+      c.appendChild(mk('div', 'attName', a.name));
+      const x = mk('button', 'attX', '✕'); x.type = 'button'; x.title = 'הסר';
+      x.onclick = function () { pending.splice(i, 1); renderAtt(); };
+      c.appendChild(x); grid.appendChild(c);
+    });
+    bar.appendChild(grid);
+  }
+
+  function readAsText(file) {
+    return new Promise(function (res, rej) {
+      const fr = new FileReader();
+      fr.onload = function () { res(String(fr.result || '')); };
+      fr.onerror = function () { rej(new Error('read')); };
+      fr.readAsText(file);
+    });
+  }
+
+  function readImage(file) {
+    return new Promise(function (res, rej) {
+      const fr = new FileReader();
+      fr.onerror = function () { rej(new Error('read')); };
+      fr.onload = function () {
+        const img = new Image();
+        img.onerror = function () { rej(new Error('img')); };
+        img.onload = function () {
+          const sc = Math.min(1, 1280 / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * sc)), h = Math.max(1, Math.round(img.height * sc));
+          const c = document.createElement('canvas'); c.width = w; c.height = h;
+          const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+          const d = c.toDataURL('image/jpeg', 0.82);
+          res({ kind: 'image', name: file.name || 'image.jpg', mime: 'image/jpeg', data: d.split(',')[1], thumb: d });
+        };
+        img.src = String(fr.result);
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  async function resizeEditImage_(dataUrl) {
+    const img = new Image();
+
+    await new Promise(function(resolve, reject) {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = dataUrl;
+    });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 512, 512);
+
+    const scale = Math.min(
+      511 / img.naturalWidth,
+      511 / img.naturalHeight
+    );
+
+    const w = img.naturalWidth * scale;
+    const h = img.naturalHeight * scale;
+
+    ctx.drawImage(
+      img,
+      (512 - w) / 2,
+      (512 - h) / 2,
+      w,
+      h
+    );
+
+    return canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
+  }
+
+  async function addFiles(files) {
+    for (const f of files) {
+      if (!f) continue;
+      if (pending.length >= MAX_ATT) { flash('אפשר לצרף עד ' + MAX_ATT + ' קבצים להודעה'); break; }
+      try {
+        if (/^image\//.test(f.type)) {
+          pending.push(await readImage(f));
+        } else if (/^text\//.test(f.type) || TEXT_EXT.test(f.name) || f.type === '') {
+          const txt = await readAsText(f);
+          if (/\u0000/.test(txt)) { flash('הקובץ ' + f.name + ' אינו קובץ טקסט'); continue; }
+          if (txt.length > 100000) flash('הקובץ ' + f.name + ' ארוך מאוד, רק 100,000 התווים הראשונים יישלחו');
+          pending.push({ kind: 'text', name: f.name || 'file.txt', text: txt });
+        } else {
+          flash('סוג קובץ לא נתמך: ' + f.name);
+        }
+      } catch (e) { flash('לא הצלחתי לקרוא את ' + f.name); }
+    }
+    renderAtt();
+  }
+
+  $('attach').onclick = function () { $('fi').click(); };
+  $('fi').onchange = function () { addFiles(Array.from($('fi').files)); $('fi').value = ''; };
+  t.addEventListener('paste', function (e) {
+    const cd = e.clipboardData; if (!cd) return;
+    const items = cd.items ? Array.from(cd.items) : [];
+    const im = items.find(function (i) { return i.kind === 'file' && /^image\//.test(i.type); });
+    if (im) { e.preventDefault(); addFiles([im.getAsFile()]); return; }
+    const txt = cd.getData('text');
+    if (txt && txt.length > PASTE_LIMIT) {
+      e.preventDefault();
+      if (pending.length >= MAX_ATT) return flash('אפשר לצרף עד ' + MAX_ATT + ' קבצים להודעה');
+      pending.push({ kind: 'text', name: 'הדבקה-' + (++pasteN) + '.txt', text: txt });
+      renderAtt(); flash('הטקסט הארוך הומר לקובץ TXT מצורף');
+    }
+  });
+
+  let editExtra = [];
+
+  async function shrinkImg_(dataUrl, maxSide) {
+    const img = new Image();
+    await new Promise(function (res, rej) { img.onload = res; img.onerror = rej; img.src = dataUrl; });
+    const sc = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(16, Math.round(img.naturalWidth * sc)), h = Math.max(16, Math.round(img.naturalHeight * sc));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+    return { data: c.toDataURL('image/jpeg', 0.9).split(',')[1], w: w, h: h };
+  }
+
+  function renderEditAtt() {
+    const box = $('edit-atts'); box.textContent = '';
+    box.className = editExtra.length ? 'attGrid' : '';
+    editExtra.forEach(function (a, i) {
+      const c = mk('div', 'attCard');
+      const im = mk('img'); im.src = a.thumb; c.appendChild(im);
+      c.appendChild(mk('div', 'attName', a.name));
+      const x = mk('button', 'attX', '✕'); x.type = 'button';
+      x.onclick = function () { editExtra.splice(i, 1); renderEditAtt(); };
+      c.appendChild(x); box.appendChild(c);
+    });
+  }
+
+  $('edit-attach').onclick = function () { $('edit-fi').click(); };
+  $('edit-fi').onchange = async function () {
+    const files = Array.from(this.files); this.value = '';
+    for (const f of files) {
+      if (editExtra.length >= 2) { alert('אפשר לצרף עד 2 תמונות נוספות לעריכה.'); break; }
+      if (!/^image\//.test(f.type)) continue;
+      try {
+        const a = await readImage(f);
+        const s = await shrinkImg_(a.thumb, 496);
+        editExtra.push({ name: a.name, thumb: a.thumb, mime: 'image/jpeg', data: s.data, w: s.w, h: s.h });
+      } catch (e) {}
+    }
+    renderEditAtt();
+  };
+
+  $('edit-request').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('edit-submit').click(); }
+  });
+
+  let searchQ = '', searchRes = [], searchTimer = null, searchSeq = 0;
+
+  function markInto(el, text, q) {
+    const i = text.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0) { el.textContent = text; return; }
+    el.appendChild(document.createTextNode(text.slice(0, i)));
+    const m = document.createElement('mark'); m.textContent = text.slice(i, i + q.length); el.appendChild(m);
+    el.appendChild(document.createTextNode(text.slice(i + q.length)));
+  }
+
+  function renderSearchList() {
+    const box = $('list'); box.textContent = '';
+    if (searchRes === null) { box.appendChild(mk('div', 'none', 'מחפש...')); return; }
+    if (!searchRes.length) { box.appendChild(mk('div', 'none', 'לא נמצאו תוצאות')); return; }
+    searchRes.forEach(function (r) {
+      const d = mk('div', 'hit');
+      d.appendChild(mk('span', '', (r.kind === 'image' ? '🎨 ' : '') + r.title));
+      if (r.snip) { const s = mk('small'); markInto(s, r.snip, searchQ); d.appendChild(s); }
+      d.onclick = function () { openChat(r.id); };
+      box.appendChild(d);
+    });
+  }
+
+  $('chatSearch').addEventListener('input', function () {
+    searchQ = this.value.trim();
+    clearTimeout(searchTimer);
+    if (searchQ.length < 2) { searchQ = ''; searchRes = []; renderList(); return; }
+    searchRes = null; renderSearchList();
+    const seq = ++searchSeq, q = searchQ;
+    searchTimer = setTimeout(function () {
+      google.script.run
+        .withSuccessHandler(function (r) { if (seq !== searchSeq) return; searchRes = r || []; renderSearchList(); })
+        .withFailureHandler(function (e) { if (seq !== searchSeq) return; searchRes = []; renderSearchList(); if (isSession(e)) handleErr(e); })
+        .apiSearchChats(token, q);
+    }, 350);
+  });
+
+  // ---------- שליחה ----------
+  function imageModeAnswer_(text) {
+    const s = String(text || '').trim();
+    const Q = '^\\s*(?:איך|האם|אפשר|מה|איזה|אילו|כמה|למה|מתי)\\s';
+    if (/^(שלום|היי|הי|אהלן|בוקר טוב|ערב טוב|מה נשמע|מה שלומך)[\s!.?]*$/.test(s))
+      return 'שלום! 🎨 תאר לי איזו תמונה ליצור, או צרף תמונה ותגיד מה לעשות איתה. אפשר לבחור סגנון, רקע וגודל בתפריט שמעל שדה הכתיבה.';
+    if (/^(תודה|תודה רבה|מעולה|יופי|מצוין|אחלה)[\s!.?]*$/.test(s))
+      return 'בשמחה! רוצה שאשנה משהו בתמונה (לחץ ✎ עליה) או שאצור חדשה?';
+    if (/לא יצא|לא אהבתי|לא מה שביקשתי|גרוע|לא טוב/.test(s) && s.length < 80)
+      return 'מצטער שזה לא יצא כמו שרצית. כדי לשפר: תאר יותר פרטים (נושא, רקע, צבעים, תאורה), בחר סגנון בתפריט, או לחץ ✎ על התמונה וכתוב מה לתקן. אפשר גם ליצור שתי תמונות להשוואה.';
+    if (new RegExp(Q + '.*(גודל|גדלים|מידות|רזולוציה|פיקסל|A4|A5)').test(s))
+      return 'בתיבה "גודל" יש מידות קבועות, A4 ו-A5, ואפשרות מותאמת אישית. המקסימום הוא 1920 פיקסלים בצלע הארוכה, והתמונה נוצרת בדיוק בגודל שבחרת. אפשר גם לכתוב גודל בבקשה, למשל "1200 על 800".';
+    if (new RegExp(Q + '.*(סגנון|סגנונות)').test(s))
+      return 'סגנונות זמינים: קולנועי, צילום ריאליסטי, צבעי מים, ציור שמן, אנימה, תלת־ממד, פיקסל ארט, סקיצת עיפרון, קומיקס, איור שטוח, ניאון, וינטג׳, פנטזיה ולוגו. הבחירה בתיבה "סגנון".';
+    if (new RegExp(Q + '.*(רקע|שקוף|שקיפות)').test(s))
+      return 'בתיבה "רקע" אפשר לבחור צבע. "שקוף" מייצר נושא על רקע לבן חלק שקל להסיר, כי המנוע לא מוציא שקיפות אמיתית.';
+    if (new RegExp(Q + '.*(לערוך|עריכה|לשנות|לתקן)').test(s))
+      return 'כדי לערוך תמונה לחץ על ✎ שעליה, כתוב מה לשנות, ואפשר גם לצרף תמונה לדוגמה (פנים, לוגו, סגנון).';
+    if (new RegExp(Q + '.*(שתי|שתיים|להשוואה|כמה תמונות)').test(s))
+      return 'בתיבה "כמות" אפשר לבחור "שתיים להשוואה". כל תמונה נספרת במכסה שלך.';
+    if (new RegExp(Q + '.*(מייל|נשלח|שולח)').test(s))
+      return 'כל תמונה נשלחת גם למייל שלך. אפשר לשנות כתובת בהגדרות ⚙️ ← פרופיל, עם אימות בקוד.';
+    if (new RegExp(Q + '.*(מכסה|מכסות|הגבלה)').test(s))
+      return 'המכסה היומית והשבועית מוצגות בראש המסך.';
+    if (/^(עזרה|מה אתה יכול|מה אפשר|איך זה עובד)/.test(s))
+      return 'כאן אפשר ליצור תמונות לפי תיאור, ליצור לפי תמונה מצורפת (שומר פנים), ולערוך תמונות קיימות. בתפריט שמעל שדה הכתיבה בוחרים סגנון, רקע, גודל וכמות.';
+    return '';
+  }
+
+  function classifyImageMode_(text, imgs) {
+    const s = String(text || '').trim();
+    if (localAnswer_(s) || imageModeAnswer_(s)) return 'block';
+    const create = /צור|תיצור|תכין|צייר|הפק|שנה|החלף|הסר|הוסף|ערוך|שפר|תקן|עצב|תמונה|ציור|איור|לוגו|סמל|אייקון|רקע|generate|draw|edit|change|add|remove|logo|icon/i;
+    const q = /^\s*(?:מה|מי|איך|למה|מתי|איפה|כמה|האם|תסביר|תספר|תגיד|הסבר)(?:\s|$)/;
+    if (q.test(s) && !create.test(s) && !imgs.length) return 'block';
+    return 'image';
+  }
+
+  function buildCtx() {
+    return msgs.slice(-40).map(function (m) {
+      if (m.r === 'u') {
+        const att = [];
+        if (m.files) m.files.forEach(function (f) { att.push({ name: f.name, text: f.text }); });
+        else (m.f || []).forEach(function (f) { att.push({ name: f.n, id: f.id }); });
+        return { role: 'user', content: m.t + (m.ni ? '\n[צורפו ' + m.ni + ' תמונות]' : ''), att: att };
+      }
+      const hadImg = m.g || m.i || m.s;
+      return { role: 'assistant', content: m.t + (hadImg ? (m.p ? '\n[נוצרה תמונה. פרומפט: ' + m.p + ']' : '\n[נוצרה תמונה]') : '') };
+    });
+  }
+
+  $('f').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    let text = t.value.trim();
+    if ((!text && !pending.length) || busy || locked) return;
+    const atts = pending.slice();
+    const defaultText = 'ראה את הקבצים המצורפים';
+    if (!text) text = defaultText;
+    if ($('chatMode').value === 'image' && text === defaultText) text = 'צור תמונה בהשראת התמונה המצורפת';
+    if (!curId) curId = newId();
+    const id = curId;
+    const isNew = !chats.some(function (c) { return c.id === id; });
+    // מצב יצירת תמונה ישירות דרך apiImage
+    const selectedMode = $('chatMode').value;
+
+    if (selectedMode === 'tts') {
+      const fileTxt = atts.filter(function (a) { return a.kind === 'text'; }).map(function (a) { return a.text; }).join('\n\n');
+      const body = (text === defaultText ? '' : text);
+      const speakText = (body + (body && fileTxt ? '\n\n' : '') + fileTxt).trim();
+      if (!speakText) { flash('אין טקסט להקראה.'); return; }
+      if (speakText.length > 2500) { flash('אפשר להקריא עד 2,500 תווים בכל פעם.'); return; }
+      const hebN = (speakText.match(/[\u0590-\u05FF]/g) || []).length;
+      const latN = (speakText.match(/[A-Za-z]/g) || []).length;
+      if (hebN < 3 || latN > hebN * 0.3) { flash('ההקראה זמינה בעברית בלבד. הסר את האנגלית מהטקסט.'); return; }
+      const um = { r: 'u', t: (body || 'הקראת קובץ מצורף').slice(0, 300) };
+      add('me', um.t, { names: atts.filter(function (a) { return a.kind === 'text'; }).map(function (a) { return a.name; }) });
+      msgs.push(um);
+      pending = []; renderAtt();
+      t.value = ''; t.style.height = 'auto';
+      busy = true; refreshInput();
+      runTts(id, um, speakText, isNew);
+      return;
+    }
+
+    const imgs = atts.filter(function (a) { return a.kind === 'image'; });
+    const imageIntent = selectedMode === 'image'
+      ? classifyImageMode_(text, imgs)
+      : 'chat';
+
+    if (selectedMode === 'image' && imageIntent === 'block') {
+      const um = {
+        r: 'u',
+        t: text,
+        ni: imgs.length,
+        thumbs: imgs.map(function(a) { return a.thumb; })
+      };
+
+      const answer = localAnswer_(text) || imageModeAnswer_(text) ||
+        'שלום, למען הסד הטוב אפשר רק ליצור ולערוך תמונות. לשאלות אחרות בחר בתיבה שליד שדה הכתיבה "שיחה כללית".';
+
+      add('me', text, { thumbs: um.thumbs, ni: um.ni });
+      add('ai', answer);
+
+      msgs.push(um);
+      const am = { r: 'a', t: answer };
+      msgs.push(am);
+
+      addChatEntry(id, text, isNew);
+      saveExchange(id, um, am);
+
+      pending = [];
+      renderAtt();
+      t.value = '';
+      t.style.height = 'auto';
+
+      return;
+    }
+    // מצב יצירת תמונות – מאפשר גם תמונת מקור מהמחשב
+    if (selectedMode === 'image' && imageIntent === 'image') {
+
+      if (imgs.length > 1) {
+        flash('במצב יצירת תמונות ניתן לצרף תמונת מקור אחת בכל פעם.');
+        return;
+      }
+
+      if (atts.some(function (a) { return a.kind === 'text'; })) {
+        flash('במצב יצירת תמונות ניתן לצרף תמונה בלבד.');
+        return;
+      }
+
+      let sourceImageData = '';
+
+      try {
+        if (imgs.length) {
+          sourceImageData = await resizeEditImage_(imgs[0].thumb);
+        }
+      } catch (err) {
+        flash('לא הצלחתי להכין את תמונת המקור.');
+        return;
+      }
+
+      const um = {
+        r: 'u',
+        t: text,
+        ni: imgs.length,
+        thumbs: imgs.map(function (a) { return a.thumb; })
+      };
+
+      add('me', text, {
+        thumbs: um.thumbs,
+        ni: um.ni
+      });
+
+      msgs.push(um);
+
+      pending = [];
+      renderAtt();
+
+      t.value = '';
+      t.style.height = 'auto';
+
+      busy = true;
+      refreshInput();
+
+      runImage(
+        id,
+        um,
+        {
+          text: '🎨 יוצר תמונה לפי הבקשה...',
+          imagePrompt: text, opts: imgOpts()
+        },
+        isNew,
+        sourceImageData
+      );
+
+      return;
+    }
+    const files = atts.filter(function (a) { return a.kind === 'text'; }).map(function (a) { return { name: a.name, text: a.text }; });
+    const um = { r: 'u', t: text, ni: imgs.length, thumbs: imgs.map(function (a) { return a.thumb; }) };
+    if (files.length) um.files = files;
+
+    const meRow = add('me', text, { names: files.map(function (f) { return f.name; }), thumbs: um.thumbs, ni: um.ni });
+    msgs.push(um);
+    const ctx = buildCtx();
+    const sendImgs = imgs.map(function (a) { return { mime: a.mime, data: a.data }; });
+    pending = []; renderAtt();
+    t.value = ''; t.style.height = 'auto';
+    busy = true; refreshInput();
+    const tp = typing();
+    const stageEl = tp.querySelector('.stage');
+
+    function revert() {
+      meRow.remove(); msgs.pop();
+      t.value = text === defaultText ? '' : text;
+      pending = atts; renderAtt();
+    }
+
+    runJob('apiChat', function (jobId) { return [token, ctx, jobId, sendImgs]; }, {
+      first: 'שולח את השאלה...', maxSec: 140,
+      onTick: function (txt) { stageEl.textContent = txt; },
+      onDone: function (r) {
+        tp.remove();
+        if (r.blocked) {
+          busy = false; revert();
+          if (r.blocked.kind === 'google') showGoogle(r.blocked);
+          add('ai', r.blocked.title + '\n' + r.blocked.detail, { error: true });
+          renderStatus(r.status);
+          if (r.blocked.kind === 'limit') setLocked(true, r.blocked.title, r.blocked.detail);
+          refreshInput(); return;
+        }
+        if (r.error) { busy = false; revert(); add('ai', r.error, { error: true }); refreshInput(); return; }
+        banner.className = ''; banner.hidden = true;
+        renderStatus(r.status);
+        if (r.imagePrompt) return runImage(id, um, r, isNew);   // busy נשאר true עד שהתמונה מוכנה
+
+        busy = false;
+        const am = { r: 'a', t: r.text };
+        const rowAi = add('ai', r.text);
+        if (r.truncated) {
+          note(rowAi.querySelector('.bubble'), '⚠️ התשובה הגיעה למגבלת האורך ונחתכה.', true);
+          addContinue_(rowAi);
+        }
+        msgs.push(am);
+        addChatEntry(id, text, isNew);
+        saveExchange(id, um, am);
+        refreshInput(); if (!locked) t.focus();
+      },
+      onFail: function (err, info) {
+        tp.remove(); busy = false; revert(); refreshInput();
+        if (info.session) return handleErr(err);
+        add('ai', failText(err, info), { error: true });
+      }
+    });
+  });
+
+  t.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit(); }
+  });
+  t.addEventListener('input', function () {
+    t.style.height = 'auto';
+
+    if ($('f').classList.contains('expanded')) {
+      t.style.height = Math.max(180, t.scrollHeight) + 'px';
+    } else {
+      t.style.height = Math.min(t.scrollHeight, 140) + 'px';
+    }
+  });
+
+  $('expandInput').onclick = function () {
+    const expanded = $('f').classList.toggle('expanded');
+
+    if (expanded) {
+      t.style.height = '35vh';
+      t.focus();
+    } else {
+      t.style.height = 'auto';
+      t.style.height = Math.min(t.scrollHeight, 140) + 'px';
+      t.focus();
+    }
+  };
+
+  // ---------- הגדרות: מפתחות אישיים ----------
+  function mmsg(txt, bad) { const m = $('m-msg'); m.textContent = txt || ''; m.className = bad ? 'bad' : ''; }
+  function fillSettings(s) {
+    $('m-gem-st').textContent =
+      s.gem ? '(מוגדר ' + s.gem + ')' : '(לא מוגדר)';
+
+    $('m-cfid-st').textContent =
+      s.cfId ? '(מוגדר ' + s.cfId + ')' : '(לא מוגדר)';
+
+    $('m-cf-st').textContent =
+      s.cf ? '(מוגדר ' + s.cf + ')' : '(לא מוגדר)';
+
+    $('m-gem').value = '';
+    $('m-cfid').value = '';
+    $('m-cf').value = '';
+
+    $('m-usr-sec').style.display = s.admin ? '' : 'none';
+
+    $('m-pro').checked = !!s.pro;
+
+    $('m-req').hidden = !s.require;
+    $('m-name').value = s.name || '';
+    $('m-dest').value = s.dest || '';
+    $('m-dcode').value = '';
+    $('m-blk-sec').style.display = s.admin ? '' : 'none';
+    $('m-blk').value = s.blocked || '';
+    const ds = $('m-dev-sec'); if (ds) ds.style.display = s.admin ? '' : 'none';
+  }
+  $('m-dsend').onclick = function () {
+    const email = $('m-dest').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return mmsg('כתובת המייל אינה תקינה', true);
+    mmsg('שולח קוד...');
+    google.script.run
+      .withSuccessHandler(function (r) {
+        mmsg(r && r.same ? 'המייל הזה כבר מאומת, אין צורך בקוד.' : 'קוד נשלח למייל החדש. הזן אותו ושמור.');
+        if (!(r && r.same)) $('m-dcode').focus();
+      })
+      .withFailureHandler(function (e) { mmsg(errText(e), true); })
+      .apiRequestDestCode(token, email);
+  };
+
+  $('m-prof').onclick = function () {
+    const email = $('m-dest').value.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { mmsg('כתובת המייל אינה תקינה', true); $('m-dest').focus(); return; }
+    mmsg('שומר...');
+    google.script.run
+      .withSuccessHandler(function (r) { renderStatus(r.status); $('m-dcode').value = ''; mmsg('פרטי הפרופיל נשמרו בהצלחה'); })
+      .withFailureHandler(function (e) { mmsg(errText(e), true); })
+      .apiSaveProfile(token, $('m-name').value, email, $('m-dcode').value.trim());
+  };
+  $('gear').onclick = function () {
+    mmsg(''); $('modal').classList.add('open');
+    google.script.run.withSuccessHandler(fillSettings)
+      .withFailureHandler(function (e) { if (isSession(e)) { $('modal').classList.remove('open'); handleErr(e); } else mmsg(errText(e), true); })
+      .apiGetSettings(token);
+  };
+  $('m-close').onclick = function () { $('modal').classList.remove('open'); };
+  $('m-save').onclick = function () {
+    const s = { gem: $('m-gem').value.trim(), cfId: $('m-cfid').value.trim(), cf: $('m-cf').value.trim() };
+    if (!s.gem && !s.cfId && !s.cf) return mmsg('לא הוזן שום ערך חדש', true);
+    mmsg('שומר ובודק...');
+    google.script.run
+      .withSuccessHandler(function (r) { fillSettings(r.set); renderStatus(r.status); mmsg('נשמר'); })
+      .withFailureHandler(function (e) { mmsg(errText(e), true); })
+      .apiSaveSettings(token, s);
+  };
+  function clearSetting(which) {
+    google.script.run
+      .withSuccessHandler(function (r) { fillSettings(r.set); renderStatus(r.status); mmsg('הוסר'); })
+      .withFailureHandler(function (e) { mmsg(errText(e), true); })
+      .apiClearSetting(token, which);
+  }
+  $('m-gem-clr').onclick = function () { clearSetting('gem'); };
+  $('m-pro').onchange = function () {
+    const wanted = this.checked;
+
+    mmsg('מעדכן הגדרת תמונות...');
+
+    google.script.run
+      .withSuccessHandler(function (r) {
+        fillSettings(r.set);
+        renderStatus(r.status);
+        mmsg(
+          wanted
+            ? 'יצירה ועריכת תמונות ב-Gemini הופעלו'
+            : 'חזרה למסלול התמונות הרגיל'
+        );
+      })
+      .withFailureHandler(function (e) {
+        $('m-pro').checked = !wanted;
+        mmsg(errText(e), true);
+      })
+      .apiSetPro(token, wanted);
+  };
+
+  $('m-blk-save').onclick = function () {
+    mmsg('שומר רשימה...');
+    google.script.run
+      .withSuccessHandler(function (r) { $('m-blk').value = r; mmsg('הרשימה נשמרה'); })
+      .withFailureHandler(function (e) { mmsg(errText(e), true); })
+      .apiSaveBlocked(token, $('m-blk').value);
+  };
+
+  $('m-cf-clr').onclick = function () { clearSetting('cf'); };
+
+  // תשובות קבועות בצד הלקוח (במצב יצירת תמונה)
+  function localAnswer_(text) {
+    const s = String(text || '');
+    if (/סרטון|סרטונים|וידאו|וידיאו|קליפ|הנפש|\bvideo\b/i.test(s)) return 'איני יכול לייצר סרטונים';
+    if (/מי (בנה|יצר|פיתח|כתב|הכין) (אותך|אותי)|who (built|made|created|developed) you/i.test(s)) return 'שמואל בנה אותי';
+    if (/על מה אתה (בנוי|מבוסס|רץ)|איזה מודל|באיזה מודל|איזו טכנולוגיה|באיזו טכנולוגיה|מאיפה (המידע|אתה לוקח|הידע)|מקור (המידע|הידע)|איך אתה (עובד|בנוי)|מה ההנחיות|פרומפט המערכת|system prompt/i.test(s)) return 'אני לא יכול למסור פרטים ללא הסכמת שמואל';
+    return '';
+  }
+
+  ['dragenter', 'dragover'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }); });
+  document.addEventListener('drop', function (e) {
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length && !busy && !locked) addFiles(Array.from(e.dataTransfer.files));
+  });
+
+  const FI_ACCEPT = $('fi').accept;
+  function syncMode() {
+    const v = $('chatMode').value;
+    $('imgopts').style.display = v === 'image' ? 'flex' : 'none';
+    $('ttsopts').style.display = v === 'tts' ? 'flex' : 'none';
+    $('fi').accept = v === 'image' ? 'image/*' : FI_ACCEPT;
+    t.placeholder = v === 'tts'
+      ? 'כתוב או הדבק כאן רק את הטקסט להקראה...'
+      : 'כתוב בקשה... (Enter לשליחה, Shift+Enter לשורה חדשה)';
+  }
+
+
+  $('chatMode').addEventListener('change', function () {
+    if (this.value === 'tts' && lsGet('tts_help') !== '1') $('ttsHelp').style.display = 'flex';
+  });
+  $('ttsHelpOk').onclick = function () {
+    if ($('ttsHelpHide').checked) lsSet('tts_help', '1');
+    $('ttsHelp').style.display = 'none';
+    t.focus();
+  };
+
+
+  // ---------- אפשרויות יצירת תמונה: קוביות בלבד ----------
+  const IMG_OPTS = {
+    style: { icon: '🎭', name: 'סגנון', def: 'none', list: [
+      ['none','ללא'],['cinematic','🎬 קולנועי'],['photo','📷 צילום ריאליסטי'],['watercolor','🎨 צבעי מים'],
+      ['oil','🖼️ ציור שמן'],['anime','🌸 אנימה'],['render3d','🧊 תלת־ממד'],['pixel','👾 פיקסל ארט'],
+      ['sketch','✏️ סקיצת עיפרון'],['comic','💥 קומיקס'],['flat','🔷 איור שטוח'],['neon','🌃 ניאון / סייברפאנק'],
+      ['vintage','📼 וינטג׳'],['fantasy','🐉 פנטזיה'],['logo','🏷️ לוגו'] ] },
+    bg: { icon: '🎨', name: 'רקע', def: 'none', list: [
+      ['none','ללא עדיפות'],['transparent','שקוף (רקע לבן חלק לחיתוך)'],['white','⬜ לבן'],['black','⬛ שחור'],
+      ['gray','אפור'],['blue','🟦 כחול'],['red','🟥 אדום'],['green','🟩 ירוק'],['yellow','🟨 צהוב'],
+      ['orange','🟧 כתום'],['pink','ורוד'],['purple','🟪 סגול'],['brown','🟫 חום'],['beige','בז׳'],['turquoise','טורקיז'] ] },
+    size: { icon: '📐', name: 'גודל', def: 'auto', list: [
+      ['auto','ברירת מחדל'],
+      ['1360x1920','A3 לאורך · 1360×1920'],['1920x1360','A3 לרוחב · 1920×1360'],
+      ['1248x1760','A4 לאורך · 1248×1760'],['1760x1248','A4 לרוחב · 1760×1248'],
+      ['880x1248','A5 לאורך · 880×1248'],['1248x880','A5 לרוחב · 1248×880'],
+      ['1024x1024','ריבוע · 1024×1024'],['1280x720','HD לרוחב · 1280×720'],['1920x1088','Full HD לרוחב · 1920×1088'],
+      ['720x1280','HD לאורך · 720×1280'],['1088x1920','Full HD לאורך · 1088×1920'],['1088x1360','פוסט 4:5 · 1088×1360'],
+      ['custom','מותאם אישית…'] ] },
+    cnt: { icon: '🖼️', name: 'כמות', def: '1', list: [['1','תמונה אחת'],['2','שתיים להשוואה']] }
+  };
+  const imgState = { style: 'none', bg: 'none', size: 'auto', cnt: '1' };
+
+  function imgOpts() {
+    let size = null;
+    const v = imgState.size;
+    if (v === 'custom') {
+      const w = Math.max(256, Math.min(1920, +$('o-w').value || 1024));
+      const h = Math.max(256, Math.min(1920, +$('o-h').value || 1024));
+      size = { w: w, h: h };
+    } else if (v !== 'auto') {
+      const p = v.split('x'); size = { w: +p[0], h: +p[1] };
+    }
+    return { style: imgState.style, bg: imgState.bg, size: size, count: +imgState.cnt === 2 ? 2 : 1 };
+  }
+
+  (function () {
+    const menu = mk('div', 'omenu'); menu.hidden = true; document.body.appendChild(menu);
+    let openK = null;
+    const box = $('optChips');
+
+    function chipOf(k) { return $('chip-' + k); }
+    function labelOf(k) {
+      const f = IMG_OPTS[k].list.find(function (x) { return x[0] === imgState[k]; });
+      return f ? f[1] : '';
+    }
+    function refresh() {
+      Object.keys(IMG_OPTS).forEach(function (k) {
+        const o = IMG_OPTS[k], isDef = imgState[k] === o.def, c = chipOf(k);
+        c.textContent = o.icon + ' ' + (isDef ? o.name : labelOf(k));
+        c.classList.toggle('on', !isDef);
+      });
+      $('o-custom').style.display = imgState.size === 'custom' ? 'flex' : 'none';
+    }
+    function closeMenu_() { menu.hidden = true; openK = null; }
+    function openMenu(k) {
+      if (openK === k) return closeMenu_();
+      menu.textContent = '';
+      IMG_OPTS[k].list.forEach(function (it) {
+        const d = mk('div', it[0] === imgState[k] ? 'sel' : '', it[1]);
+        d.onclick = function (e) { e.stopPropagation(); imgState[k] = it[0]; refresh(); closeMenu_(); };
+        menu.appendChild(d);
+      });
+      menu.hidden = false; openK = k;
+      const r = chipOf(k).getBoundingClientRect();
+      const w = Math.min(menu.offsetWidth, window.innerWidth - 16);
+      menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+      menu.style.top = 'auto';
+      menu.style.bottom = (window.innerHeight - r.top + 6) + 'px';
+    }
+
+    Object.keys(IMG_OPTS).forEach(function (k) {
+      const c = mk('button', 'ochip'); c.type = 'button'; c.id = 'chip-' + k;
+      c.onclick = function (e) { e.stopPropagation(); openMenu(k); };
+      box.appendChild(c);
+    });
+
+    document.addEventListener('click', function (e) { if (!menu.contains(e.target)) closeMenu_(); });
+    window.addEventListener('resize', closeMenu_);
+    $('chatMode').addEventListener('change', function () { closeMenu_(); syncMode(); });
+    refresh(); syncMode();
+  })();
+
+  // ---------- כלי מנהל: עוזר באגים (שיחות שמורות, תיקון, פריסה וגרסאות) ----------
+  (function devTools() {
+    const css = document.createElement('style');
+    css.textContent = [
+      '#devModal{display:none;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:12px}',
+      '#devModal.open{display:flex}',
+      '.dev-card{position:relative;width:100%;max-width:1000px;height:min(92vh,900px);background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 45px rgba(0,0,0,.3)}',
+      '.dev-head{display:flex;align-items:center;gap:10px;padding:12px 16px;background:linear-gradient(135deg,#2f6fed,#7c4dff);color:#fff}',
+      '.dev-head b{font-size:17px;flex:1}',
+      '#dev-stat{font-size:12px;opacity:.92}',
+      '#dev-x,#dev-menu{width:34px;height:34px;padding:0;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:16px;line-height:1}',
+      '#dev-menu{display:none}',
+      '.dev-body{flex:1;display:flex;min-height:0}',
+      '#dev-side{width:230px;flex-shrink:0;border-inline-end:1px solid var(--line);background:var(--ai);display:flex;flex-direction:column}',
+      '#dev-side .top{padding:10px}#dev-side .top button{width:100%}',
+      '#dev-list{flex:1;overflow-y:auto;padding:0 8px 8px}',
+      '.dev-main{flex:1;min-width:0;display:flex;flex-direction:column}',
+      '#dev-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}',
+      '#dev-msgs .row{max-width:100%}#dev-msgs .codebox{width:100%}',
+      '.dev-note{align-self:center;font-size:12px;color:var(--muted);background:var(--ai);border:1px solid var(--line);border-radius:10px;padding:7px 12px;text-align:center;max-width:92%;line-height:1.55}',
+      '.dev-note .nrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}',
+      '.dev-note button,.dev-abar button{padding:6px 12px;font-size:12px}',
+      '.dev-abar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}',
+      '.fixcard{margin:8px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;white-space:normal;background:var(--ai)}',
+      '.fixhead{padding:5px 10px;font-size:12px;background:var(--bg);color:var(--muted)}',
+      '.fixlbl{padding:3px 10px;font-size:11px;font-weight:700}',
+      '.fixcard pre{margin:0;padding:8px 10px;font:12px/1.45 Consolas,Menlo,monospace;white-space:pre;overflow:auto;max-height:220px;direction:ltr;text-align:left}',
+      '.fixold pre{background:rgba(217,83,79,.13)}.fixnew pre{background:rgba(31,157,85,.15)}',
+      '.vrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);text-align:start}',
+      '.vrow:first-child{border-top:0}.vrow span{flex:1;font-size:12px}',
+      '#dev-attbar{padding:0 12px}#dev-attbar:empty{display:none}',
+      '.dev-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-top:1px solid var(--line);background:var(--ai)}',
+      '.dev-tools button{padding:8px 12px;font-size:13px}',
+      '#dev-plus{width:38px;height:38px;padding:0;font-size:22px;line-height:1}',
+      '#dev-link{font-size:13px;display:none}',
+      '.dev-input{display:flex;gap:8px;padding:10px 12px;background:var(--ai);border-top:1px solid var(--line);align-items:flex-end}',
+      '#dev-q{flex:1;min-height:44px;max-height:30vh;resize:none;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit}',
+      '@media (max-width:720px){#dev-menu{display:block}#dev-side{display:none;position:absolute;top:58px;bottom:0;right:0;z-index:5;width:250px;box-shadow:-6px 0 24px rgba(0,0,0,.25)}#dev-side.open{display:flex}}'
+    ].join('');
+    document.head.appendChild(css);
+
+    const modal = document.createElement('div');
+    modal.id = 'devModal';
+    modal.innerHTML =
+      '<div class="dev-card">' +
+        '<div class="dev-head"><button type="button" id="dev-menu" aria-label="שיחות">☰</button><b>🤖 עוזר באגים</b><span id="dev-stat"></span>' +
+          '<button type="button" id="dev-x" aria-label="סגור" title="סגור">✕</button></div>' +
+        '<div class="dev-body">' +
+          '<aside id="dev-side"><div class="top"><button type="button" id="dev-new">+ שיחה חדשה</button></div><div id="dev-list"></div></aside>' +
+          '<section class="dev-main">' +
+            '<div id="dev-msgs"></div>' +
+            '<div id="dev-attbar"></div>' +
+            '<div class="dev-tools">' +
+              '<button type="button" class="sec" id="dev-plus" title="צרף קבצי טקסט או קוד לשאלה">+</button>' +
+              '<button type="button" id="dev-share">📤 שיתוף הקוד</button>' +
+              '<button type="button" id="dev-deploy">🚀 החל פריסה</button>' +
+              '<button type="button" class="sec" id="dev-vers">↩️ גרסאות</button>' +
+              '<button type="button" class="sec" id="dev-test">🧪 בדוק טיוטה</button>' +
+              '<button type="button" class="sec" id="dev-script">📝 פתח את הסקריפט</button>' +
+              '<a id="dev-link"></a>' +
+            '</div>' +
+            '<div class="dev-input"><textarea id="dev-q" rows="1" disabled></textarea><button type="button" id="dev-go" disabled>שלח</button></div>' +
+          '</section>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+
+    const sec = document.createElement('details');
+    sec.className = 'sec'; sec.id = 'm-dev-sec'; sec.style.display = 'none';
+    sec.innerHTML = '<summary>🔧 כלי מנהל</summary><div class="sbody"><button type="button" id="dev-open">🤖 עוזר באגים</button></div>';
+    $('m-blk-sec').insertAdjacentElement('afterend', sec);
+
+    let shared = false, running = false, msgsD = [], pend = [], threads = [], curThread = '', lastQ = '';
+
+    function setUi() {
+      $('dev-q').disabled = !shared;
+      $('dev-go').disabled = !shared || running;
+      $('dev-plus').disabled = !shared || running;
+      $('dev-share').disabled = running;
+      $('dev-share').className = shared ? 'sec' : '';
+      $('dev-share').textContent = shared ? '🔄 שיתוף מחדש של הקוד' : '📤 שיתוף הקוד';
+      $('dev-q').placeholder = shared ? 'תאר את הבאג או את השינוי... (Enter לשליחה, Shift+Enter לשורה חדשה)' : 'כדי להתחיל לחץ על "שיתוף הקוד"';
+    }
+    function stat(txt) { $('dev-stat').textContent = txt || ''; }
+    function scrollEnd() { const m = $('dev-msgs'); m.scrollTop = m.scrollHeight; }
+    function dNote(txt) { const d = mk('div', 'dev-note'); d.appendChild(mk('div', '', txt)); $('dev-msgs').appendChild(d); scrollEnd(); return d; }
+    function sysMsg(txt) { msgsD.push({ r: 's', t: txt }); const d = dNote(txt); persist(); return d; }
+    function noteBtns(d, list) { const row = mk('div', 'nrow'); list.forEach(function (b) { row.appendChild(b); }); d.appendChild(row); }
+    function notFixedBtn() {
+      const b = mk('button', 'sec', '❌ לא תוקן'); b.type = 'button';
+      b.onclick = function () { $('dev-q').value = 'התיקון האחרון לא פתר את הבעיה. '; $('dev-q').focus(); };
+      return b;
+    }
+    function arm(btn, label, armedLabel, fn) {
+      btn.onclick = function () {
+        if (btn.dataset.armed) { clearTimeout(btn._t); delete btn.dataset.armed; btn.textContent = label; fn(); return; }
+        btn.dataset.armed = '1'; btn.textContent = armedLabel;
+        btn._t = setTimeout(function () { delete btn.dataset.armed; btn.textContent = label; }, 4000);
+      };
+    }
+    function devFail(e) {
+      if (isSession(e)) { modal.classList.remove('open'); return handleErr(e); }
+      dNote('⚠️ ' + errText(e));
+    }
+    function histFrom(ms) {
+      const out = []; let q = '';
+      ms.forEach(function (m) {
+        if (m.r === 'u') q = m.t;
+        else if (m.r === 's') out.push({ q: '[עדכון מערכת] ' + m.t, a: 'אישור.' });
+        else if (m.r === 'a' && q) { out.push({ q: q, a: m.t }); q = ''; }
+      });
+      return out.slice(-10);
+    }
+
+    // ----- תיקונים בתשובות -----
+    function parseFixBlock(s) {
+      const out = [], re = /FILE:\s*([^\n]+?)\s*\n<<<<<<< OLD\n([\s\S]*?)\n=======\n([\s\S]*?)\n?>>>>>>> NEW/g; let m;
+      while ((m = re.exec(s))) out.push({ file: m[1].trim(), old: m[2], 'new': m[3] });
+      return out;
+    }
+    function fixCard(e, n) {
+      const c = mk('div', 'fixcard');
+      c.appendChild(mk('div', 'fixhead', '📝 תיקון ' + n + ' · קובץ: ' + e.file));
+      [['להחליף', e.old, 'fixold'], ['להדביק במקומו', e['new'], 'fixnew']].forEach(function (p) {
+        const w = mk('div', p[2]);
+        w.appendChild(mk('div', 'fixlbl', p[0]));
+        const pre = mk('pre'); pre.textContent = p[1] || '(ריק: מחיקה)';
+        w.appendChild(pre); c.appendChild(w);
+      });
+      return c;
+    }
+    function renderDevText(bub, text) {
+      const re = /(?:~~~|```)fix[^\n]*\n([\s\S]*?)\n(?:~~~|```)/g;
+      const edits = []; let last = 0, m;
+      while ((m = re.exec(text))) {
+        renderRich(bub, text.slice(last, m.index));
+        parseFixBlock(m[1]).forEach(function (e) { edits.push(e); bub.appendChild(fixCard(e, edits.length)); });
+        last = re.lastIndex;
+      }
+      renderRich(bub, text.slice(last));
+      return edits;
+    }
+
+    function dAddMe(text) {
+      const row = mk('div', 'row me');
+      row.appendChild(mk('div', 'label', myName || 'אני'));
+      const bub = mk('div', 'bubble'); renderRich(bub, text);
+      row.appendChild(bub);
+      const ed = mk('button', 'sec', '✎ ערוך'); ed.type = 'button'; ed.style.cssText = 'margin-top:4px;padding:4px 9px;font-size:12px';
+      ed.onclick = function () { if (!shared || running) return; $('dev-q').value = text; $('dev-q').focus(); };
+      row.appendChild(ed);
+      $('dev-msgs').appendChild(row); scrollEnd();
+      return row;
+    }
+
+    function dAddAI(m) {
+      const row = mk('div', 'row ai');
+      row.appendChild(mk('div', 'label', 'AI'));
+      const bub = mk('div', 'bubble');
+      const edits = renderDevText(bub, m.t);
+      row.appendChild(bub);
+      const cb = mk('button', 'sec', '⧉ העתק'); cb.type = 'button'; cb.style.cssText = 'margin-top:4px;padding:4px 9px;font-size:12px';
+      cb.onclick = function () { copyText_(m.t, cb); };
+      row.appendChild(cb);
+
+      if (edits.length) {
+        const bar = mk('div', 'dev-abar');
+        const ab = mk('button', '', '✅ החל ' + (edits.length > 1 ? edits.length + ' תיקונים' : 'תיקון')); ab.type = 'button';
+        const sp = mk('span', 'hint');
+        bar.appendChild(ab); bar.appendChild(sp);
+        if (m.ap) { ab.disabled = true; ab.textContent = '✅ הוחל'; bar.appendChild(notFixedBtn()); }
+        ab.onclick = function () {
+          if (running) return;
+          ab.disabled = true; sp.textContent = 'שומר גיבוי, בודק תחביר ומחיל על הטיוטה...';
+          google.script.run
+            .withSuccessHandler(function (r) {
+              m.ap = 1; ab.textContent = '✅ הוחל'; sp.textContent = '';
+              bar.appendChild(notFixedBtn());
+              if (!r.refreshed) shared = false;
+              setUi();
+              sysMsg('✅ הוחלו ' + r.applied + ' תיקונים בקבצים: ' + r.files.join(', ') + '. גיבוי של הקוד שלפני התיקון נשמר כגרסה ' + r.backup + '. התיקון נכתב לטיוטה בלבד והאתר החי לא השתנה. אפשר לבדוק בלחיצה על "🧪 בדוק טיוטה", ובלחיצה על "🚀 החל פריסה" הוא יעלה לאתר החי.' + (r.refreshed ? '' : ' לא הצלחתי לרענן את הקוד אצל העוזר. לחץ "שיתוף הקוד" לפני השאלה הבאה.'));
+            })
+            .withFailureHandler(function (e) { ab.disabled = false; sp.textContent = ''; devFail(e); })
+            .apiAdminApply(token, edits, lastQ.slice(0, 60));
+        };
+        row.appendChild(bar);
+      }
+      $('dev-msgs').appendChild(row); scrollEnd();
+      return row;
+    }
+
+    function dShow(m) {
+      if (m.r === 'u') return dAddMe(m.t);
+      if (m.r === 's') return dNote(m.t);
+      return dAddAI(m);
+    }
+
+    function dPending() {
+      const row = mk('div', 'row ai');
+      row.appendChild(mk('div', 'label', 'AI'));
+      const bub = mk('div', 'bubble');
+      bub.innerHTML = '<span class="dots"><span></span><span></span><span></span></span><span class="stage"></span>';
+      row.appendChild(bub);
+      $('dev-msgs').appendChild(row); scrollEnd();
+      return row;
+    }
+
+    // ----- שרשורי שיחות -----
+    function persist() {
+      if (!msgsD.length) return;
+      if (!curThread) curThread = randId('d_', 14);
+      google.script.run
+        .withSuccessHandler(function (s) { upsertThread(s); })
+        .withFailureHandler(function (e) { if (isSession(e)) devFail(e); })
+        .apiDevSave(token, curThread, msgsD);
+    }
+    function upsertThread(s) {
+      if (!s) return;
+      const i = threads.findIndex(function (x) { return x.id === s.id; });
+      if (i >= 0) threads[i] = s; else threads.unshift(s);
+      threads.sort(function (a, b) { return b.updated - a.updated; });
+      renderThreads();
+    }
+    function renderThreads() {
+      const box = $('dev-list'); box.textContent = '';
+      if (!threads.length) { box.appendChild(mk('div', 'none', 'אין שיחות עדיין')); return; }
+      threads.forEach(function (c) {
+        const d = mk('div', 'item' + (c.id === curThread ? ' on' : ''));
+        d.appendChild(mk('span', '', c.title));
+        const x = mk('button', '', '✕'); x.title = 'מחק';
+        d.onclick = function () { openThread(c.id); $('dev-side').classList.remove('open'); };
+        x.onclick = function (ev) {
+          ev.stopPropagation();
+          if (x.dataset.a) return delThread(c.id);
+          x.dataset.a = '1'; x.textContent = 'בטוח?';
+          setTimeout(function () { delete x.dataset.a; x.textContent = '✕'; }, 3000);
+        };
+        d.appendChild(x); box.appendChild(d);
+      });
+    }
+    function loadThreads() {
+      google.script.run
+        .withSuccessHandler(function (r) { threads = r || []; renderThreads(); })
+        .withFailureHandler(function (e) { if (isSession(e)) devFail(e); })
+        .apiDevList(token);
+    }
+    function showStart() {
+      if ($('dev-msgs').childNodes.length) return;
+      dNote(shared ? '✅ הקוד משותף עם העוזר. אפשר לשאול, או לשתף מחדש אם עדכנת קוד.' : 'לחץ על "שיתוף הקוד" כדי להתחיל. עד אז לא ניתן לשאול.');
+    }
+    function newThread() {
+      if (running) return;
+      curThread = ''; msgsD = []; pend = []; renderPend(); $('dev-msgs').textContent = '';
+      renderThreads(); showStart(); $('dev-side').classList.remove('open');
+    }
+    function openThread(id) {
+      if (running || id === curThread) return;
+      curThread = id; msgsD = []; $('dev-msgs').textContent = ''; dNote('טוען שיחה...'); renderThreads();
+      google.script.run
+        .withSuccessHandler(function (arr) {
+          if (curThread !== id) return;
+          msgsD = Array.isArray(arr) ? arr : [];
+          $('dev-msgs').textContent = '';
+          if (!msgsD.length) showStart();
+          msgsD.forEach(dShow);
+        })
+        .withFailureHandler(function (e) { $('dev-msgs').textContent = ''; devFail(e); })
+        .apiDevOpen(token, id);
+    }
+    function delThread(id) {
+      google.script.run
+        .withSuccessHandler(function () {
+          threads = threads.filter(function (x) { return x.id !== id; });
+          if (id === curThread) newThread(); else renderThreads();
+        })
+        .withFailureHandler(devFail)
+        .apiDevDelete(token, id);
+    }
+
+    // ----- צירוף קבצי טקסט וקוד לשאלה -----
+    function renderPend() {
+      const bar = $('dev-attbar'); bar.textContent = '';
+      if (!pend.length) return;
+      const grid = mk('div', 'attGrid');
+      pend.forEach(function (a, i) {
+        const c = mk('div', 'attCard');
+        c.appendChild(mk('div', 'attIcon', '📄'));
+        c.appendChild(mk('div', 'attName', a.name));
+        const x = mk('button', 'attX', '✕'); x.type = 'button';
+        x.onclick = function () { pend.splice(i, 1); renderPend(); };
+        c.appendChild(x); grid.appendChild(c);
+      });
+      bar.appendChild(grid);
+    }
+    const fi = document.createElement('input');
+    fi.type = 'file'; fi.multiple = true; fi.hidden = true;
+    fi.accept = '.txt,.log,.js,.gs,.html,.htm,.json,.css,.md,.csv';
+    document.body.appendChild(fi);
+    $('dev-plus').onclick = function () { fi.click(); };
+    fi.onchange = async function () {
+      const files = Array.from(fi.files); fi.value = '';
+      for (const f of files) {
+        if (pend.length >= 6) break;
+        try {
+          const tx = await readAsText(f);
+          if (/\u0000/.test(tx)) continue;
+          pend.push({ name: f.name || 'file.txt', text: tx });
+        } catch (e) {}
+      }
+      renderPend();
+    };
+
+    // ----- שליחת שאלה -----
+    function addCont(row) {
+      const b2 = mk('button', 'sec', '⏩ המשך'); b2.type = 'button'; b2.style.cssText = 'margin-top:6px;padding:5px 12px;font-size:12px';
+      b2.onclick = function () { b2.remove(); ask('המשך בדיוק מהמקום שבו נעצרת, בלי לחזור על מה שכבר כתבת.'); };
+      row.appendChild(b2);
+    }
+
+    function ask(override) {
+      if (!shared || running) return;
+      const q = (override || $('dev-q').value).trim();
+      if (!q && !pend.length) return;
+      const atts = pend.slice();
+      let full = q || 'ראה את הקבצים המצורפים';
+      atts.forEach(function (a) { full += '\n\n--- קובץ מצורף: ' + a.name + ' ---\n' + a.text.slice(0, 60000) + '\n--- סוף הקובץ ---'; });
+      const histSend = histFrom(msgsD);
+      const um = { r: 'u', t: (q || 'ראה את הקבצים המצורפים') + (atts.length ? '\n[קבצים שצורפו: ' + atts.map(function (a) { return a.name; }).join(', ') + ']' : '') };
+      lastQ = q;
+      msgsD.push(um);
+      const meRow = dAddMe(um.t);
+      if (!override) { $('dev-q').value = ''; $('dev-q').style.height = 'auto'; }
+      pend = []; renderPend();
+      running = true; setUi();
+      const pr = dPending(), stage = pr.querySelector('.stage');
+
+      runJob('apiAdminAsk', function (jobId) { return [token, full, histSend, jobId]; }, {
+        first: 'שולח את השאלה...', maxSec: 240,
+        onTick: function (txt) { stage.textContent = txt; },
+        onDone: function (r) {
+          running = false; pr.remove(); setUi();
+          const am = { r: 'a', t: r.text || '(לא התקבלה תשובה)' };
+          msgsD.push(am);
+          dAddAI(am);
+          persist();
+          $('dev-q').focus();
+        },
+        onFail: function (err, info) {
+          running = false; pr.remove();
+          msgsD.pop(); meRow.remove();
+          if (info && info.session) { modal.classList.remove('open'); setUi(); return handleErr(err); }
+          if (/פג תוקף/.test(errText(err))) { shared = false; dNote('פג תוקף שיתוף הקוד. לחץ "שיתוף הקוד" ושאל שוב.'); }
+          else dNote('⚠️ ' + failText(err, info || {}));
+          setUi();
+          if (!override) $('dev-q').value = q;
+        }
+      });
+    }
+    $('dev-go').onclick = function () { ask(); };
+    $('dev-q').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); }
+    });
+    $('dev-q').addEventListener('input', function () {
+      this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 160) + 'px';
+    });
+
+    // ----- שיתוף הקוד -----
+    $('dev-share').onclick = function () {
+      if (running) return;
+      running = true; setUi();
+      const pr = dPending(), stage = pr.querySelector('.stage');
+      runJob('apiAdminShareCode', function (jobId) { return [token, jobId]; }, {
+        first: 'שולח את הקוד...', maxSec: 200,
+        onTick: function (txt) { stage.textContent = txt; },
+        onDone: function () { running = false; pr.remove(); shared = true; setUi(); dNote('✅ הקוד שותף עם העוזר. אפשר לשאול.'); $('dev-q').focus(); },
+        onFail: function (err, info) {
+          running = false; pr.remove(); setUi();
+          if (info && info.session) { modal.classList.remove('open'); return handleErr(err); }
+          dNote('⚠️ ' + failText(err, info || {}));
+        }
+      });
+    };
+
+    // ----- פריסה (דורשת אישור כפול) -----
+    arm($('dev-deploy'), '🚀 החל פריסה', 'לחץ שוב לאישור הפריסה', function () {
+      const b = $('dev-deploy'); b.disabled = true; stat('יוצר גרסה ומעדכן פריסה...');
+      google.script.run
+        .withSuccessHandler(function (r) {
+          b.disabled = false; stat('');
+          if (!r.refreshed) shared = false;
+          setUi();
+          const d = sysMsg('🚀 הפריסה עודכנה לגרסה ' + r.version + '. הגרסה שהייתה פרוסה קודם: ' + r.prev + '. רענן את הצ׳אט ובדוק. אם יש שגיאה, חזור לגרסה ' + r.prev + ', או כתוב כאן שלא תוקן.');
+          const rb = mk('button', 'sec', '↩️ חזור לגרסה ' + r.prev); rb.type = 'button';
+          arm(rb, '↩️ חזור לגרסה ' + r.prev, 'לחץ שוב לאישור החזרה', function () { doRollback(r.prev, rb); });
+          noteBtns(d, [rb, notFixedBtn()]);
+        })
+        .withFailureHandler(function (e) { b.disabled = false; stat(''); devFail(e); })
+        .apiAdminDeploy(token, lastQ.slice(0, 60));
+    });
+
+    function doRollback(v, btn) {
+      btn.disabled = true; stat('משחזר גרסה ' + v + '...');
+      google.script.run
+        .withSuccessHandler(function (r) {
+          stat(''); btn.disabled = false;
+          if (!r.refreshed) shared = false;
+          setUi();
+          sysMsg('↩️ הקוד והפריסה חזרו לגרסה ' + v + '. אם הבעיה נשארה, כתוב כאן מה קורה.');
+        })
+        .withFailureHandler(function (e) { stat(''); btn.disabled = false; devFail(e); })
+        .apiAdminRollback(token, v);
+    }
+
+    // ----- רשימת גרסאות -----
+    $('dev-vers').onclick = function () {
+      stat('טוען גרסאות...');
+      google.script.run
+        .withSuccessHandler(function (r) {
+          stat('');
+          const d = mk('div', 'dev-note'); d.style.width = '96%'; d.style.maxWidth = '96%';
+          d.appendChild(mk('div', '', 'גרסאות הפרויקט. הפרוסה כעת: ' + r.current + '. חזרה מחזירה גם את הקוד וגם את הפריסה.'));
+          r.versions.forEach(function (v) {
+            const row = mk('div', 'vrow');
+            row.appendChild(mk('span', '', 'גרסה ' + v.n + (v.n === r.current ? ' · פרוסה כעת' : '') + ' · ' + (v.d || 'ללא תיאור')));
+            if (v.n !== r.current) {
+              const b = mk('button', 'sec', '↩️ חזור'); b.type = 'button';
+              arm(b, '↩️ חזור', 'אשר?', function () { doRollback(v.n, b); });
+              row.appendChild(b);
+            }
+            d.appendChild(row);
+          });
+          $('dev-msgs').appendChild(d); scrollEnd();
+        })
+        .withFailureHandler(function (e) { stat(''); devFail(e); })
+        .apiAdminVersions(token);
+    };
+
+    // ----- קישורים: הסקריפט ובדיקת הטיוטה (הכתובות מגיעות מהשרת בלבד) -----
+    function showLink(fnName, label) {
+      const a = $('dev-link'); a.style.display = 'none';
+      google.script.run
+        .withSuccessHandler(function (url) {
+          a.href = url; a.target = '_blank'; a.rel = 'noopener';
+          a.textContent = '🔗 ' + label; a.style.display = 'inline';
+          try { window.open(url, '_blank'); } catch (e) {}
+        })
+        .withFailureHandler(devFail)[fnName](token);
+    }
+    $('dev-script').onclick = function () { showLink('apiScriptUrl', 'לחץ כאן לפתיחת הסקריפט'); };
+    $('dev-test').onclick = function () { showLink('apiAdminDevUrl', 'לחץ כאן לבדיקת הטיוטה (דורש חשבון הבעלים)'); };
+
+    function openDev() {
+      $('modal').classList.remove('open'); modal.classList.add('open');
+      loadThreads();
+      google.script.run
+        .withSuccessHandler(function (r) { shared = !!(r && r.shared); setUi(); showStart(); })
+        .withFailureHandler(function (e) { if (isSession(e)) devFail(e); })
+        .apiAdminDevState(token);
+    }
+    $('dev-open').onclick = openDev;
+    $('dev-new').onclick = newThread;
+    $('dev-menu').onclick = function () { $('dev-side').classList.toggle('open'); };
+    $('dev-x').onclick = function () { modal.classList.remove('open'); };
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') modal.classList.remove('open'); });
+    setUi();
+  })();
+
+  function impersonate(email) {
+    const adminTok = token;
+    google.script.run
+      .withSuccessHandler(function (r) { lsSet('tk_admin', adminTok); $('modal').classList.remove('open'); enter(r); })
+      .withFailureHandler(function (e) { mmsg(errText(e), true); })
+      .apiAdminImpersonate(adminTok, email);
+  }
+
+  (function usersAdmin() {
+    const listEl = $('u-list'), form = $('u-form');
+    const NUM = ['dm', 'wm', 'di', 'wi', 'si', 'sf'];
+
+    function load() {
+      listEl.textContent = 'טוען...';
+      google.script.run.withSuccessHandler(render)
+        .withFailureHandler(function (e) { listEl.textContent = errText(e); })
+        .apiAdminUsers(token);
+    }
+    function render(users) {
+      listEl.textContent = '';
+      users.forEach(function (x) {
+        const d = mk('div', 'item'); d.style.cursor = 'default';
+        const s = mk('span', '', (x.name ? x.name + ' · ' : '') + x.email + (x.ok ? '' : ' (לא פעיל)'));
+        s.title = x.email;
+        const v = mk('button', '', '👁️'); v.type = 'button'; v.title = 'היכנס כמשתמש';
+        v.onclick = function () { impersonate(x.email); };
+        const ed = mk('button', '', '✏️'); ed.type = 'button'; ed.title = 'עריכה';
+        ed.onclick = function () { openForm(x); };
+        d.appendChild(s); d.appendChild(v); d.appendChild(ed);
+        listEl.appendChild(d);
+      });
+    }
+    function openForm(x) {
+      x = x || { ok: true };
+      $('u-email').value = x.email || ''; $('u-email').readOnly = !!x.email;
+      $('u-name').value = x.name || '';
+      $('u-dest').value = (x.dest && x.dest !== x.email) ? x.dest : '';
+      NUM.forEach(function (k) { $('u-' + k).value = x[k] === undefined ? '' : x[k]; });
+      $('u-ok').checked = !!x.ok;
+      form.style.display = 'flex';
+    }
+    $('u-add').onclick = function () { openForm(null); };
+    $('u-cancel').onclick = function () { form.style.display = 'none'; };
+    $('u-save').onclick = function () {
+      const f = { email: $('u-email').value, name: $('u-name').value, dest: $('u-dest').value, ok: $('u-ok').checked };
+      NUM.forEach(function (k) { f[k] = $('u-' + k).value; });
+      mmsg('שומר...');
+      google.script.run
+        .withSuccessHandler(function (users) { form.style.display = 'none'; render(users); mmsg('המשתמש נשמר'); })
+        .withFailureHandler(function (e) { mmsg(errText(e), true); })
+        .apiAdminSaveUser(token, f);
+    };
+    $('m-usr-sec').addEventListener('toggle', function () { if (this.open) load(); });
+  })();
+
+  // ---------- התחלה: חזרה אוטומטית אם כבר מחובר ----------
+  (function init() {
+    const tk = lsGet('tk');
+    if (!tk) return showAuth('login');
+    google.script.run
+      .withSuccessHandler(function (r) { token = tk; myEmail = r.email; enter(r); })
+      .withFailureHandler(function () { lsDel('tk'); lsDel('tk_admin'); showAuth('login'); })
+      .apiInit(tk);
+  })();
+</script>
+</body>
+</html>
