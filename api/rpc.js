@@ -8,9 +8,10 @@ const images = require('../lib/images');
 const tts = require('../lib/tts');
 const admin = require('../lib/admin');
 const dev = require('../lib/dev');
+const googleAuth = require('../lib/google');
 
-const handlers = Object.assign({}, core, chats, files, ai, images, tts, admin, dev);
-const PUBLIC = new Set(['apiLogin', 'apiRequestCode', 'apiSetPassword', 'apiRequestAccess', 'apiApproveInfo', 'apiApprove', 'apiInit', 'apiProgress', 'apiJobResult']);
+const handlers = Object.assign({}, core, chats, files, ai, images, tts, admin, dev, googleAuth);
+const PUBLIC = new Set(['apiLogin', 'apiRequestCode', 'apiSetPassword', 'apiRequestAccess', 'apiApproveInfo', 'apiApprove', 'apiInit', 'apiProgress', 'apiJobResult', 'apiGoogleLogin', 'apiGoogleConfig']);
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
