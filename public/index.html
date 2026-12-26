@@ -413,6 +413,11 @@
   <div class="card">
     <b style="font-size:20px;text-align:center">צ׳אט AI</b>
 
+    <div id="gbox" class="col" style="display:none;align-items:center">
+      <div id="gbtn"></div>
+      <div class="hint" id="gor">או כניסה עם מייל וסיסמה</div>
+    </div>
+
     <form id="fl" class="col">
       <input id="l-email" type="text" inputmode="email" autocomplete="username" placeholder="מייל" dir="ltr" required>
       <input id="l-pass" type="password" autocomplete="current-password" placeholder="סיסמה" dir="ltr" required>
@@ -766,6 +771,7 @@
     $('app').style.display = 'none';
     $('auth').style.display = 'flex';
     $('fl').style.display = mode === 'login' ? 'flex' : 'none';
+    $('gbox').style.display = mode === 'login' && gReady ? 'flex' : 'none';
     $('fsetup').style.display = mode === 'setup' ? 'flex' : 'none';
     $('freq').style.display = mode === 'request' ? 'flex' : 'none';
     if (mode === 'setup') { $('fs1').style.display = 'flex'; $('fs2').style.display = 'none'; }
@@ -816,6 +822,38 @@
       .withFailureHandler(function (f) { say(errText(f)); })
       .apiSetPassword(setupEmail, $('s-code').value.trim(), p);
   });
+
+  // ---------- התחברות באמצעות Google ----------
+  var gReady = false;
+  function setupGoogle(cfg) {
+    if (!cfg || !cfg.clientId) return;
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    // אם הסינון חוסם את גוגל, הסקריפט לא נטען והכניסה בסיסמה נשארת כרגיל
+    s.onload = function () {
+      window.google.accounts.id.initialize({
+        client_id: cfg.clientId,
+        callback: function (res) {
+          say('בודק...', true);
+          google.script.run.withSuccessHandler(enter)
+            .withFailureHandler(function (f) { say(errText(f)); })
+            .apiGoogleLogin(res.credential);
+        }
+      });
+      window.google.accounts.id.renderButton($('gbtn'), { theme: 'outline', size: 'large', text: 'signin_with', locale: 'he', width: 280 });
+      gReady = true;
+      if (cfg.only) {
+        ['l-email', 'l-pass'].forEach(function (id) { $(id).style.display = 'none'; $(id).required = false; });
+        document.querySelector('#fl button[type=submit]').style.display = 'none';
+        $('to-setup').style.display = 'none';
+        $('gor').style.display = 'none';
+      }
+      if ($('fl').style.display !== 'none') $('gbox').style.display = 'flex';
+    };
+    document.head.appendChild(s);
+  }
+  google.script.run.withSuccessHandler(setupGoogle).withFailureHandler(function () {}).apiGoogleConfig();
 
   function enter(r) {
     viewAs = r.by ? r.email : '';
