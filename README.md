@@ -1,61 +1,46 @@
-# צ׳אט AI על Vercel
+# פורטל המערכות שלי
 
-מעבר של המערכת מ-Google Apps Script ל-Vercel. הממשק (`public/index.html`) נשאר כמעט זהה, וכל קריאות `google.script.run` עוברות ל-`/api/rpc` דרך `public/gas-shim.js`.
+## התקנה
+1. **שולח המייל:** ב-script.google.com פתח פרויקט חדש והדבק את `mail/Code.gs`.
+   בהגדרות הפרויקט > מאפייני סקריפט הוסף `MAIL_SECRET` (מחרוזת אקראית ארוכה).
+   פריסה > פריסה חדשה > אפליקציית אינטרנט. הפעלה בתור: אני. גישה: כל אחד. אשר הרשאות והעתק את כתובת ה-`/exec`.
+2. **GitHub:** צור מאגר פרטי והעלה את כל הקבצים (כולל התיקיות api, lib).
+3. **Vercel:** Add New > Project > בחר את המאגר > Deploy.
+4. **מסד נתונים:** בפרויקט ב-Vercel > Storage (או Marketplace) > Upstash for Redis > צור וחבר לפרויקט.
+5. **Settings > Environment Variables:**
 
-## מבנה
-```
-api/rpc.js            נקודת כניסה יחידה (מחליפה את כל פונקציות api* של Code.gs)
-lib/config.js         קבועים, פרומפטים, מודלים
-lib/store.js          Upstash Redis (מחליף Sheets / Cache / Properties / Lock)
-lib/core.js           משתמשים, כניסה, אסימונים, מכסות, הגדרות, אישור גישה
-lib/chats.js          היסטוריית שיחות וחיפוש
-lib/files.js          תמונות ב-Vercel Blob, קבצי טקסט ב-Redis
-lib/gemini.js         קריאות Gemini ושגיאות
-lib/ai.js             שיחה (Gemini / OpenAI), חיפוש ברשת, שליחת קבצים למייל
-lib/images.js         יצירה ועריכת תמונות
-lib/tts.js            הקראה ושליחת WAV
-lib/office.js         docx / xlsx / pptx
-lib/mail.js           שליחת מייל חיצונית (SMTP)
-lib/admin.js          ניהול משתמשים, נושאים אסורים, כניסה כמשתמש
-lib/dev.js            עוזר באגים (GitHub במקום Apps Script API)
-public/index.html     הממשק הקיים, עם שורה אחת נוספת (ראה למטה)
-public/gas-shim.js    שכבת תאימות ל-google.script.run
-public/approve.html   דף אישור משתמש חדש
-scripts/import-users.js  ייבוא משתמשים מהגיליון
-```
+| שם | ערך |
+|---|---|
+| ADMIN_EMAIL | מייל המנהל. אפשר כמה, מופרדים בפסיק |
+| SESSION_SECRET | מחרוזת אקראית, לפחות 32 תווים |
+| MAIL_URL | כתובת ה-exec משלב 1 |
+| MAIL_SECRET | אותו ערך משלב 1 |
+| GOOGLE_CLIENT_ID | מזהה הלקוח לכניסה עם Google (ראה למטה) |
 
-## שינוי יחיד ב-index.html
-בתוך `<head>`, מיד אחרי `<base target="_top">`, הוסף:
-```html
-<script src="/gas-shim.js"></script>
-```
-אופציונלי: למחוק את הפונקציה `ttsNoSys_` (שורה אחת, משתמשת ב-CacheService ואינה בשימוש).
+6. Deployments > Redeploy.
+7. היכנס לאתר, קבל קוד למייל, ולחץ "הגדרות": העלה את הסמל, הוסף מורשים ומערכות.
 
-## פריסה
-1. העלה את כל הקבצים לריפו GitHub (`alfonbelza-stack/ai-system`), כולל `public/index.html` שלך.
-2. ב-Vercel: Add New → Project → בחר את הריפו.
-3. Storage → צור **Upstash Redis** (Marketplace) וחבר לפרויקט. Storage → צור **Blob** (Public) וחבר. המשתנים `KV_REST_API_*` ו-`BLOB_READ_WRITE_TOKEN` יתווספו לבד.
-4. Settings → Environment Variables: מלא את כל המשתנים מ-`.env.example`.
-5. Deploy.
+## כניסה עם Google
+1. ב-console.cloud.google.com צור פרויקט, ופתח את Google Auth Platform.
+2. מלא את פרטי המיתוג (Branding), ובחר קהל External. פרסם את האפליקציה (Publish).
+3. Clients > Create client > Web application.
+4. ב-Authorized JavaScript origins הוסף את כתובת האתר, למשל `https://my-portal.vercel.app` (בלי / בסוף).
+5. העתק את ה-Client ID למשתנה `GOOGLE_CLIENT_ID` ב-Vercel ובצע Redeploy.
 
-## שליחת מייל חיצונית (SMTP)
-הכי פשוט: Brevo (300 מיילים ביום חינם) או Resend (SMTP: host `smtp.resend.com`, user `resend`, pass = מפתח API, ודורש דומיין מאומת). אפשר גם Gmail עם "סיסמת אפליקציה" (`smtp.gmail.com`, 587), אבל מוגבל לכ-500 ליום.
-`MAIL_FROM` חייב להיות כתובת מאומתת אצל הספק.
+## עדכון מגרסה קודמת
+1. ב-GitHub העלה את כל התיקיות `api`, `lib`, `mail` והקבצים.
+2. **מיילים מעוצבים:** ב-script.google.com החלף את הקוד ב-`mail/Code.gs` החדש, שמור, ואז פריסה > ניהול פריסות > עריכה (עיפרון) > גרסה: **גרסה חדשה** > פריסה. הכתובת נשארת.
 
-## משתמשים קיימים
-- יצוא הלשונית Users ל-CSV והרצה: `node scripts/import-users.js users.csv`.
-- סיסמאות לא עוברות (שיטת ההצפנה שונה). כל משתמש לוחץ "כניסה ראשונה / שכחתי סיסמה" ומקבל קוד למייל.
-- מנהלים (`ADMIN_EMAILS`) קיימים אוטומטית, גם בלי יבוא.
-- שיחות והיסטוריה ישנות בגיליונות Chats / Files לא מועברות.
+## קישור GitHub (בלי אתר פעיל)
+- אפשר להדביק מאגר (`https://github.com/user/repo`), תיקייה (`.../tree/main/folder`) או קובץ (`.../blob/main/page.html`).
+- עובד באתרים סטטיים בלבד (HTML, CSS, JS) עם נתיבים יחסיים (`style.css` ולא `/style.css`). לא מריץ קוד שרת ולא Apps Script.
+- למאגר פרטי: GitHub > Settings > Developer settings > Fine-grained tokens, הרשאת **Contents: Read-only** למאגרים הרלוונטיים בלבד, והוסף ב-Vercel כ-`GITHUB_TOKEN`.
 
-## עוזר הבאגים
-- דורש `GITHUB_TOKEN` (Fine-grained, הרשאת Contents: Read and write על הריפו) ו-`GITHUB_REPO`.
-- "החל תיקון" עושה קומיט לענף `draft` (Vercel בונה לו Preview). "בדוק טיוטה" פותח את `DRAFT_URL` (כתובת ה-Preview הקבועה של הענף, אם הגדרת).
-- "החל פריסה" מזיז את `main` לראש `draft`, ו-Vercel פורס Production. "גרסאות" וחזרה עובדים לפי קומיטים.
-
-## מגבלות חשובות
-- **זמן ריצה**: `vercel.json` מבקש 300 שניות. בחשבון Hobby עם Fluid Compute זה אפשרי; בלי Fluid המקסימום 60 שניות, וההקראות הארוכות ויצירת שתי תמונות עלולות להיחתך.
-- **גודל בקשה/תשובה**: 4.5MB ב-Vercel. התמונות המצורפות כבר מוקטנות בלקוח ל-1280px, כך שזה בסדר.
-- **תמונות ב-Blob**: כתובות ציבוריות אך אקראיות, והגישה דרך המערכת מוגנת בבדיקת בעלות.
-- **מפתחות אישיים** נשמרים ב-Redis מוצפנים (AES-256-GCM, נגזר מ-`TOKEN_SECRET`). החלפת `TOKEN_SECRET` תבטל את כל ההתחברויות והמפתחות השמורים.
-- שמות הדגמים ב-`lib/config.js` הועתקו כפי שהיו; עדכן לפי מה שזמין לך.
+## חשוב לדעת
+- **רשימה שחורה** פותחת את המערכת לכל אדם בעולם שמתחבר עם מייל, חוץ מהרשומים.
+- **אתרים וסקריפטים חיצוניים:** הפורטל חוסם את הכניסה דרכו בלבד. מי שמכיר את הכתובת המקורית יוכל להיכנס ישירות, לכן צריך להגן גם עליהם.
+- **אתר שלא מוצג בתוך הדף:** יש אתרים שחוסמים הטמעה; לחץ "לא נטען?". ב-Apps Script שלך הוסף ב-doGet:
+  `.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)`
+- **דפי HTML:** נשמרים בפורטל ומוגנים במלואם, עד 3MB לקובץ. העלה רק קוד שלך או קוד שאתה סומך עליו, כי הוא רץ באותו דומיין.
+- מי שהוריד קובץ יכול להעביר אותו הלאה.
+- חשבון Gmail רגיל מוגבל בכמות המיילים ביום; הפורטל שולח עד 60 קודי כניסה ביממה.
