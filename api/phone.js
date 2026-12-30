@@ -13,9 +13,15 @@ const U = require('../lib/util');
 const AFTER = 'לשליחת תגובה על הודעה זו הקש 1 לסיום הקש 2';
 const MAX_SPOKEN = 1800;
 
-// להקראה נשארים רק אותיות, ספרות ורווחים (בלי נקודות, פסיקים ושאר סימנים)
+// להקראה נשארים רק אותיות, ספרות ורווחים. סימן שחשוב למשמעות נאמר במילה
 function clean(t) {
   return String(t || '').replace(/https?:\/\/\S+/g, ' ')
+    .replace(/(?<![\d.,])\d{1,3}(,\d{3})+(?!\d)/g, n => n.replace(/,/g, ''))   // 1,000 -> 1000
+    .replace(/(?<=\d)\.(?=\d)/g, ' נקודה ')                                     // 5.4
+    .replace(/(?<=\d),(?=\d)/g, ' פסיק ')                                       // 5,4
+    .replace(/(?<=[A-Za-z0-9])\.(?=[A-Za-z])/g, ' נקודה ')                       // gmail.com
+    .replace(/%/g, ' אחוז ').replace(/₪/g, ' שקלים ')
+    .replace(/(?<=[א-ת])["'״׳](?=[א-ת])/g, '')                                   // ש"ח -> שח
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 }
 const say = t => 'id_list_message=t-' + clean(t) + '&go_to_folder=hangup';
